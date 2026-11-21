@@ -5,7 +5,8 @@
     .venv/bin/python3 benchmark.py 10 --kinds dense   # only kinds whose name contains "dense"
     .venv/bin/python3 benchmark.py 10 --turn 2 --cap 20   # 2 extra ticks per 90 degree turn, no real clearance cap
 
-An algorithm is scored by ticks until it declares its path (lower is better).
+Maps are 40 x BENCH_HEIGHT (75) cells, half the visualizer's length, to keep
+runs short. An algorithm is scored by ticks until it declares its path (lower is better).
 Its path is then compared with the best path on the true map, found by
 iterative A*: widest clearance first, shortest length among those. Every tick
 also checks the movement rules (no two drones in one cell, no swaps, at most
@@ -27,6 +28,7 @@ from algs import ALGS
 from Sim import MAX_CLEARANCE, Simulation
 
 TICK_LIMIT = 20000  # a run still going after this many ticks counts as stuck
+BENCH_HEIGHT = 75   # benchmark field length in cells: half the visualizer's 150, to keep runs short
 
 # name -> share of cells that are mines (placed uniformly at random)
 MAP_KINDS = {
@@ -53,7 +55,8 @@ def check_path(sim, result):
 
 
 def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings=None):
-    sim = Simulation(alg=alg, mineRate=rate, seed=seed, turnPenalty=turnPenalty, maxClearance=maxClearance, algSettings=settings)
+    sim = Simulation(alg=alg, mineRate=rate, seed=seed, turnPenalty=turnPenalty, maxClearance=maxClearance, algSettings=settings,
+                     height=BENCH_HEIGHT)
     problems = []
     started = time.perf_counter()
     while sim.tick < TICK_LIMIT:

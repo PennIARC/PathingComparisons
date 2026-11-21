@@ -1,5 +1,5 @@
 GRID_WIDTH = 40    # cells across the field (80 ft at 2 ft per cell, the IARC field)
-GRID_HEIGHT = 75   # cells along the field (half the 300 ft IARC field, to keep runs short); drones and the person start at the bottom, the goal is the top row
+GRID_HEIGHT = 150  # cells along the field (300 ft); drones and the person start at the bottom, the goal is the top row
 
 NEIGHBOURS = ((1, 0), (-1, 0), (0, -1), (0, 1))  # drones move one cell left, right, up or down per tick
 
