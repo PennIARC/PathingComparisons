@@ -27,6 +27,7 @@ PANEL_W = 280           # width of the control panel on the right
 TILE_GAP = 1            # px between cells, which is what makes the grid visible
 STEPS_PER_SECOND = 80   # auto-step speed while playing
 BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cells
+CLAIM_OPACITY = 0.55       # Legs grid: how strongly a drone's colour tints the cells its current leg will see
 MAX_MINE_RATE = 0.1        # right-hand end of the mine slider
 MINE_RATE_STEP = 0.0025    # the slider moves in steps of this size (0.25%)
 TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's - / + buttons step through
@@ -91,12 +92,43 @@ def mines_color(sim, x, y):
     return blend(UNSEEN_COLOR, OPTIMAL_COLOR, BAND_OPACITY) if (x, y) in band else UNSEEN_COLOR
 
 
-# (title, cell colour function, optional function that draws extra detail on top of each cell)
+def legs_color(sim, x, y):
+    """Legs grid: what the drones know, with each cell a current leg will see tinted in that drone's colour."""
+    cell = sim.liveMap.cells[y][x]
+    if cell.isMine:
+        return MINE_COLOR
+    base = SEEN_COLOR if cell.searched else UNSEEN_COLOR
+    owner = sim.planner.claims.get((x, y))
+    return blend(base, sim.drones[owner].color, CLAIM_OPACITY) if owner is not None else base
+
+
+def draw_legs(surface, sim, tile_size, origin):
+    """Legs grid: each drone's latest trip to a leg as a thin line, and its route still to fly (trip and leg) as a thick one."""
+    def centre(cell):
+        return origin[0] + (cell[0] + 0.5) * tile_size, origin[1] + (cell[1] + 0.5) * tile_size
+    planner = sim.planner
+    for drone in sim.drones:
+        trip = planner.trips.get(drone.index, [])
+        if len(trip) > 1:
+            pygame.draw.lines(surface, blend(drone.color, BACKGROUND_COLOR, 0.35), False, [centre(c) for c in trip], 1)
+        ahead = [drone.position] + planner.legs.get(drone.index, [])
+        if len(ahead) > 1:
+            pygame.draw.lines(surface, drone.color, False, [centre(c) for c in ahead], 2)
+        pygame.draw.circle(surface, drone.color, centre(drone.position), max(2, tile_size * 0.4))
+
+
+# (title, cell colour function, optional function that draws over the whole grid once its cells are drawn)
 VIEWS = [
     ("Drone view", drone_view_color, None),
+    ("Legs", legs_color, draw_legs),
     ("Plan", plan_color, None),
     ("Mines + best path", mines_color, None),
 ]
+
+
+def views_for(sim):
+    """The grids to show: the Legs grid only for algorithms that fly legs."""
+    return [view for view in VIEWS if view[0] != "Legs" or hasattr(sim.planner, "legs")]
 
 
 def layout_grids(surface_size, grid_w, grid_h, count):
@@ -119,14 +151,13 @@ def draw_grids(surface, sim, tile_size, positions, font):
     surface.fill(BACKGROUND_COLOR)
     fill = tile_size - TILE_GAP
     width, height = sim.world.width, sim.world.height
-    for (title, color_fn, detail_fn), (ox, oy) in zip(VIEWS, positions):
+    for (title, color_fn, overlay_fn), (ox, oy) in zip(views_for(sim), positions):
         drawText(surface, TEXT_COLOR, font, ox + width * tile_size / 2, oy - TITLE_H, title, justify="center")
         for y in range(height):
             for x in range(width):
-                rect = pygame.Rect(ox + x * tile_size, oy + y * tile_size, fill, fill)
-                pygame.draw.rect(surface, color_fn(sim, x, y), rect)
-                if detail_fn:
-                    detail_fn(surface, sim, x, y, rect)
+                pygame.draw.rect(surface, color_fn(sim, x, y), pygame.Rect(ox + x * tile_size, oy + y * tile_size, fill, fill))
+        if overlay_fn:
+            overlay_fn(surface, sim, tile_size, (ox - TILE_GAP / 2, oy - TILE_GAP / 2))
 
 
 def draw_drones(surface, layer, trail_layer, sim, tile_size, position):
@@ -225,10 +256,17 @@ def main():
     options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
     grid_area = (screen_width - PANEL_W, screen_height)
-    tile_size, positions = layout_grids(grid_area, sim.world.width, sim.world.height, len(VIEWS))
-    drone_layer_scale = tile_size * SCALE_DOWN_FACTOR * TRAIL_SUPERSAMPLE
-    drone_layer = pygame.Surface((sim.world.width * drone_layer_scale, sim.world.height * drone_layer_scale)).convert()
-    trail_layer = drone_layer.copy()
+    layout = {}
+
+    def relayout():
+        """Fits the grids to the panel-free area; redone when the number of grids changes (switching algorithm)."""
+        count = len(views_for(sim))
+        if layout.get("count") == count:
+            return
+        tile, positions = layout_grids(grid_area, sim.world.width, sim.world.height, count)
+        scale = tile * SCALE_DOWN_FACTOR * TRAIL_SUPERSAMPLE
+        drone_layer = pygame.Surface((sim.world.width * scale, sim.world.height * scale)).convert()
+        layout.update(count=count, tile=tile, positions=positions, drone_layer=drone_layer, trail_layer=drone_layer.copy())
 
     ui = {"playing": False}
 
@@ -342,9 +380,10 @@ def main():
         # ---------------- Grids: redraw and rescale only when the sim changed
         version = (sim.version, sim.world.version, sim.liveMap.version)
         if version != drawn_version:
-            draw_grids(screen2, sim, tile_size, positions, font_small)
+            relayout()
+            draw_grids(screen2, sim, layout["tile"], layout["positions"], font_small)
             pygame.transform.scale(screen2, screen.get_size(), screen2_scaled)
-            draw_drones(screen2_scaled, drone_layer, trail_layer, sim, tile_size, positions[0])
+            draw_drones(screen2_scaled, layout["drone_layer"], layout["trail_layer"], sim, layout["tile"], layout["positions"][0])
             drawn_version = version
 
         # ---------------- UI overlay (redrawn every frame)

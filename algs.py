@@ -241,6 +241,7 @@ class Inflate(BasePlanner):
         self.zoneOf = {}      # "zones": need cell -> zone
         self.droneZone = {}   # "zones": drone index -> zone
         self.droneBlock = {}  # "blocks": drone index -> block it is sweeping
+        self.trips = {}       # drone index -> cells of its latest trip to a leg, oldest first (for the visualizer)
 
     def assign(self):
         self.decide()
@@ -302,6 +303,12 @@ class Inflate(BasePlanner):
                 needy.append(drone)
         if needy:
             self.hand_out(needy)
+        for drone in self.drones:  # extend each drone's trip while it is still on its way to its leg
+            points = self.legs.get(drone.index)
+            if points and self.legStart.get(drone.index) in points:
+                trip = self.trips.setdefault(drone.index, [])
+                if not trip or trip[-1] != drone.position:
+                    trip.append(drone.position)
         for drone in self.drones:
             points = self.legs.get(drone.index)
             if points:
@@ -336,6 +343,8 @@ class Inflate(BasePlanner):
                 points.append(cell)
         self.legs[drone.index] = points
         self.legStart[drone.index] = leg["start"]
+        if leg["start"] != drone.position:
+            self.trips[drone.index] = [drone.position]  # a new trip begins; a leg starting here keeps the last one
 
     def open_cells(self, drone):
         """Unclaimed need cells this drone should work on: its share, or everything open if its share is done."""
