@@ -396,13 +396,13 @@ def main():
                       panel.Button("Reset", stopped(sim.reset))),
             *described(panel.Row(panel.Button("Back", lambda: sim.step_back), panel.Button("Step", lambda: sim.step)),
                        "Back and Step move one tick. Hold either to keep going. Reset puts the drones back on the same map."),
-        ]),
+        ], open=False),
         panel.Section("Map", [
             *described(panel.Button("Randomize", stopped(sim.randomize)), "A new mine layout at the same density."),
             *described(panel.Slider(lambda: f"mines {sim.mineRate * 100:.2f}%", sim.mineRate, 0.0, MAX_MINE_RATE,
                                     MINE_RATE_STEP, stopped(sim.set_mine_rate)),
                        "Share of cells holding a mine, placed uniformly at random. The 3 rows at each end stay clear."),
-        ]),
+        ], open=False),
         panel.Section("Algorithm", [
             *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(sim.set_alg)),
                        "Which search flies the drones.", lambda: ALG_HELP[sim.alg]),
@@ -418,7 +418,7 @@ def main():
             panel.Note(lambda: benchmark_note(results)),
             panel.Table([("#", 0.09, "left"), ("settings", 0.55, "left"), ("2.25%", 0.18, "right"), ("5%", 0.18, "right")],
                         lambda: benchmark_rows(results, sim, stopped)),
-        ]),
+        ], open=False),
         panel.Section("Keys", [panel.Text(lambda: ["space: play / pause", "left / right: step back / forward (hold to repeat)",
                                                    "esc: quit"])], open=False),
     ], font_panel, fonts["regular14"])

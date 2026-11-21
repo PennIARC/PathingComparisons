@@ -109,22 +109,21 @@ class Stepper(Widget):
 
 
 class Choice(Widget):
-    """A row of tabs naming every option (the selected one lit), above a < label > stepper that wraps round at either end.
+    """A label above a row of tabs naming every option, with the selected one lit.
 
     `current()` gives the selected option, `choose(option)` sets it and `short(option)` is a tab's text.
     """
 
     def __init__(self, label, options, current, choose, short=None):
-        self.options, self.current, self.choose = options, current, choose
+        self.label, self.options, self.current, self.choose = label, options, current, choose
         self.short = short or (lambda option: str(option)[:3])
-        self.stepper = Stepper(label, lambda delta: choose(options[(options.index(current()) + delta) % len(options)]), "<", ">")
 
     def layout(self, x, y, width):
-        tab_h = ROW_H - 6
+        label_h = self.tab_font.get_height() + 10
         w = (width - 3 * (len(self.options) - 1)) / len(self.options)
-        self.tabs = [pygame.Rect(round(x + i * (w + 3)), y, round(w), tab_h) for i in range(len(self.options))]
-        self.stepper.layout(x, y + tab_h + 4, width)
-        self.rect = pygame.Rect(x, y, width, tab_h + 4 + ROW_H)
+        self.tabs = [pygame.Rect(round(x + i * (w + 3)), y + label_h, round(w), ROW_H - 4) for i in range(len(self.options))]
+        self.label_y = y + 2
+        self.rect = pygame.Rect(x, y, width, label_h + ROW_H - 4)
         return self.rect.height
 
     def draw(self, surface, font, mouse):
@@ -136,13 +135,13 @@ class Choice(Widget):
             pygame.draw.rect(surface, BUTTON_HOVER_COLOR, rect, 1, 3)
             drawText(surface, TEXT_COLOR if lit or rect.collidepoint(mouse) else NOTE_COLOR, small,
                      rect.centerx, rect.centery - small.get_height() / 2, self.short(option), justify="center")
-        self.stepper.draw(surface, font, mouse)
+        drawText(surface, TEXT_COLOR, font, self.rect.x, self.label_y, _label(self.label))
 
     def press(self, pos):
         for rect, option in zip(self.tabs, self.options):
             if rect.collidepoint(pos):
                 return self.choose(option)
-        return self.stepper.press(pos)
+        return None
 
 
 class Table(Widget):
