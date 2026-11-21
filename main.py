@@ -1,6 +1,7 @@
 import argparse
 import ctypes
 import glob
+import json
 import os
 import time
 
@@ -30,7 +31,7 @@ BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cell
 CLAIM_OPACITY = 0.55       # Legs grid: how strongly a drone's colour tints the cells its current leg will see
 MAX_MINE_RATE = 0.1        # right-hand end of the mine slider
 MINE_RATE_STEP = 0.0025    # the slider moves in steps of this size (0.25%)
-TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's - / + buttons step through
+TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's tabs offer
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
 ALG_HELP = {  # what each algorithm does, shown under the algorithm picker
     "inflate": "Tries ever wider paths and scans only the strip around the one it is testing.",
@@ -190,6 +191,88 @@ def draw_drones(surface, layer, trail_layer, sim, tile_size, position):
     surface.blit(pygame.transform.smoothscale(layer, size), area)
 
 
+def abbreviate(label):
+    """A tab's text: numbers lose their leading zero (0.25 -> .25), long words keep their first 3 letters."""
+    if label.replace(".", "", 1).isdigit():
+        return label[1:] if label.startswith("0.") else label
+    return label if len(label) <= 4 else label[:3]
+
+
+BENCHMARK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "benchmarks.json")
+BENCHMARK_ROWS = 25  # ranked configurations listed in the panel (the current one is added if it ranks lower)
+
+
+def load_benchmarks():
+    """Ranked configurations from heuristic_grid.py's JSON, fastest first by mean ticks over the map kinds; None if absent."""
+    try:
+        with open(BENCHMARK_FILE) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    configs = {}
+    for row in data["rows"]:
+        key = (row["alg"], tuple(sorted(row["settings"].items())))
+        configs.setdefault(key, {})[row["kind"]] = row
+    ranked = []
+    for (alg, settings), kinds in configs.items():
+        ticks = [r["ticksAvg"] for r in kinds.values() if r["ticksAvg"] is not None]
+        clean = all(r["clean"] == r["runs"] for r in kinds.values())
+        ranked.append({"alg": alg, "settings": dict(settings), "kinds": kinds, "clean": clean,
+                       "score": sum(ticks) / len(ticks) if ticks else float("inf")})
+    ranked.sort(key=lambda c: (not c["clean"], c["score"]))
+    data["ranked"] = ranked
+    return data
+
+
+def config_label(config):
+    """Short text for one configuration, e.g. "tra fin side .25 map"."""
+    if config["alg"] != "inflate":
+        return config["alg"]
+    s, help_ = config["settings"], Inflate.SETTING_HELP
+
+    def short(name):
+        return abbreviate(help_[name][2][s[name]][0])
+    parts = [short("SCORE"), short("SHARE")]
+    if s.get("HOLD_PATH"):
+        parts.append("hold")
+    if s.get("SIDE_WEIGHT") is not None:
+        parts += ["side", short("SIDE_WEIGHT"), short("SIDE_MODE")]
+    return " ".join(parts)
+
+
+def benchmark_note(results):
+    if results is None:
+        return "No results yet. Run heuristic_grid.py --json results/benchmarks.json to fill this in."
+    return (f"Average ticks over {results['seeds']} maps per density on a 40 x 75 field, turn penalty {results['turnPenalty']}, "
+            f"cap 5. Ranked by the mean of both. Click a row to load it. * = some runs failed.")
+
+
+def benchmark_rows(results, sim, stopped):
+    if results is None:
+        return []
+    current = (sim.alg, {name: getattr(sim.planner, name) for name in Inflate.SETTINGS} if sim.alg == "inflate" else {})
+
+    def is_current(config):
+        return config["alg"] == current[0] and (config["alg"] != "inflate" or config["settings"] == current[1])
+
+    def load(config):
+        def apply():
+            sim.algSettings.update(config["settings"])
+            sim.alg = config["alg"]
+            stopped(sim.reset)()
+        return apply
+
+    rows = []
+    shown = [(i, c) for i, c in enumerate(results["ranked"]) if i < BENCHMARK_ROWS or is_current(c)]
+    for i, config in shown:
+        cells = [str(i + 1), config_label(config) + ("" if config["clean"] else " *")]
+        for kind in ("GridTesting (2.25%)", "dense (5%)"):
+            row = config["kinds"].get(kind)
+            cells.append(f"{row['ticksAvg']:.0f}" if row and row["ticksAvg"] is not None else "-")
+        rows.append((cells, is_current(config), load(config)))
+    return rows
+
+
 def status_lines(sim):
     """The panel's status: tick, and the algorithm's answer (or current aim) against the best path on the true map."""
     best = sim.optimal
@@ -285,11 +368,6 @@ def main():
             ui["playing"] = False
         return run
 
-    def step_turn(delta):
-        i = TURN_PENALTIES.index(sim.turnPenalty) + delta
-        if 0 <= i < len(TURN_PENALTIES):
-            stopped(sim.set_turn_penalty)(TURN_PENALTIES[i])
-
     def step_cap(delta):
         cap = sim.maxClearance + delta
         if CLEARANCE_CAPS[0] <= cap <= CLEARANCE_CAPS[1]:
@@ -306,9 +384,11 @@ def main():
         """A described Choice over one of Inflate's SETTINGS."""
         title, what, options = Inflate.SETTING_HELP[name]
         choice = panel.Choice(lambda: f"{title}: {options[getattr(sim.planner, name)][0]}", list(Inflate.SETTINGS[name]),
-                              lambda: getattr(sim.planner, name), lambda value: stopped(sim.set_alg_setting)(name, value))
+                              lambda: getattr(sim.planner, name), lambda value: stopped(sim.set_alg_setting)(name, value),
+                              lambda value: abbreviate(options[value][0]))
         return described(choice, what, lambda: options[getattr(sim.planner, name)][1])
 
+    results = load_benchmarks()
     controls = panel.Panel((screen_width - PANEL_W, 0, PANEL_W, screen_height), [
         panel.Section("Status", [panel.Text(lambda: status_lines(sim))]),
         panel.Section("Playback", [
@@ -326,12 +406,18 @@ def main():
         panel.Section("Algorithm", [
             *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(sim.set_alg)),
                        "Which search flies the drones.", lambda: ALG_HELP[sim.alg]),
-            *described(panel.Stepper(lambda: f"turn penalty {sim.turnPenalty}", step_turn),
+            *described(panel.Choice(lambda: f"turn penalty {sim.turnPenalty}", list(TURN_PENALTIES), lambda: sim.turnPenalty,
+                                    stopped(sim.set_turn_penalty), str),
                        "Extra ticks a drone sits still for each 90-degree turn. A U-turn costs double."),
             *described(panel.Stepper(lambda: f"clearance cap {sim.maxClearance}", step_cap),
                        "The widest clearance either algorithm aims for. A wider real path gets reported at this width."),
             panel.Section("Inflate heuristics", [widget for name in Inflate.SETTINGS for widget in inflate_setting(name)],
                           visible=lambda: sim.alg == "inflate"),
+        ]),
+        panel.Section("Benchmarks", [
+            panel.Note(lambda: benchmark_note(results)),
+            panel.Table([("#", 0.09, "left"), ("settings", 0.55, "left"), ("2.25%", 0.18, "right"), ("5%", 0.18, "right")],
+                        lambda: benchmark_rows(results, sim, stopped)),
         ]),
         panel.Section("Keys", [panel.Text(lambda: ["space: play / pause", "left / right: step back / forward (hold to repeat)",
                                                    "esc: quit"])], open=False),

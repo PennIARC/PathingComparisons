@@ -8,6 +8,7 @@ columns as benchmark.py.
 """
 import argparse
 import itertools
+import json
 import multiprocessing
 import os
 
@@ -33,6 +34,7 @@ if __name__ == "__main__":
     parser.add_argument("count", type=int, nargs="?", default=10, help="maps per density (seeds 0 .. count-1)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--turn", type=int, default=0, help="extra ticks per 90 degree turn")
+    parser.add_argument("--json", help="also save every configuration's results to this file (the visualizer reads results/benchmarks.json)")
     parser.add_argument("--fixed", nargs="*", default=[], metavar="NAME=VALUE",
                         help="limit a setting to some values instead of trying them all, e.g. HOLD_PATH=False SCORE=travel")
     args = parser.parse_args()
@@ -49,6 +51,22 @@ if __name__ == "__main__":
     with multiprocessing.Pool(args.workers, initializer=os.nice, initargs=(10,)) as pool:
         for alg, settings, kind, result in pool.imap_unordered(job, jobs):
             results.setdefault((kind, alg, settings), []).append(result)
+    if args.json:
+        rows = []
+        for (kind, alg, settings), rs in results.items():
+            done = [r for r in rs if "width" in r]
+            ticks = sorted(r["ticks"] for r in done)
+            rows.append({
+                "kind": kind, "alg": alg, "settings": dict(settings), "runs": len(rs),
+                "clean": sum(not r["problems"] for r in rs),
+                "ticksAvg": sum(ticks) / len(ticks) if ticks else None,
+                "ticksP90": ticks[min(len(ticks) - 1, int(0.9 * len(ticks)))] if ticks else None,
+                "bestWidth": sum(r["width"] == r["bestWidth"] for r in done),
+                "optimal": sum(r["width"] == r["bestWidth"] and r["length"] == r["bestLength"] for r in done),
+            })
+        os.makedirs(os.path.dirname(args.json) or ".", exist_ok=True)
+        with open(args.json, "w") as f:
+            json.dump({"seeds": args.count, "turnPenalty": args.turn, "rows": rows}, f, indent=1)
     for kind in MAP_KINDS:
         print(f"== {kind}, turn penalty {args.turn}")
         rows = [(sum(r["ticks"] for r in rs) / len(rs), label(alg, settings), rs)

@@ -16,6 +16,7 @@ INDENT = 12      # extra left margin per level of nesting
 HEADER_COLOR = (150, 160, 190)
 NOTE_COLOR = (120, 126, 140)      # what a setting does
 OPTION_NOTE_COLOR = (170, 176, 190)  # what the selected option does
+TAB_ON_COLOR = (58, 74, 120)         # the selected tab, and the benchmark row for the current settings
 
 
 def _label(value):
@@ -107,11 +108,81 @@ class Stepper(Widget):
         return None
 
 
-def Choice(label, options, current, choose):
-    """A stepper that moves through `options`, wrapping round at either end; `current()` gives the selected one and `choose(option)` sets it."""
-    def step(delta):
-        choose(options[(options.index(current()) + delta) % len(options)])
-    return Stepper(label, step, "<", ">")
+class Choice(Widget):
+    """A row of tabs naming every option (the selected one lit), above a < label > stepper that wraps round at either end.
+
+    `current()` gives the selected option, `choose(option)` sets it and `short(option)` is a tab's text.
+    """
+
+    def __init__(self, label, options, current, choose, short=None):
+        self.options, self.current, self.choose = options, current, choose
+        self.short = short or (lambda option: str(option)[:3])
+        self.stepper = Stepper(label, lambda delta: choose(options[(options.index(current()) + delta) % len(options)]), "<", ">")
+
+    def layout(self, x, y, width):
+        tab_h = ROW_H - 6
+        w = (width - 3 * (len(self.options) - 1)) / len(self.options)
+        self.tabs = [pygame.Rect(round(x + i * (w + 3)), y, round(w), tab_h) for i in range(len(self.options))]
+        self.stepper.layout(x, y + tab_h + 4, width)
+        self.rect = pygame.Rect(x, y, width, tab_h + 4 + ROW_H)
+        return self.rect.height
+
+    def draw(self, surface, font, mouse):
+        selected = self.current()
+        small = self.tab_font
+        for rect, option in zip(self.tabs, self.options):
+            lit = option == selected
+            pygame.draw.rect(surface, TAB_ON_COLOR if lit else BUTTON_COLOR, rect, 0, 3)
+            pygame.draw.rect(surface, BUTTON_HOVER_COLOR, rect, 1, 3)
+            drawText(surface, TEXT_COLOR if lit or rect.collidepoint(mouse) else NOTE_COLOR, small,
+                     rect.centerx, rect.centery - small.get_height() / 2, self.short(option), justify="center")
+        self.stepper.draw(surface, font, mouse)
+
+    def press(self, pos):
+        for rect, option in zip(self.tabs, self.options):
+            if rect.collidepoint(pos):
+                return self.choose(option)
+        return self.stepper.press(pos)
+
+
+class Table(Widget):
+    """Rows of text in columns; a row with an action runs it when clicked. `rows()` returns (cells, lit, action) tuples."""
+
+    small = True
+
+    def __init__(self, columns, rows):
+        self.columns, self.rows = columns, rows  # columns: (header, share of the width, "left" or "right")
+
+    def layout(self, x, y, width):
+        line = self.font.get_height() + 4
+        self._rows = self.rows()
+        self.rect = pygame.Rect(x, y, width, line * (len(self._rows) + 1))
+        self._line = line
+        return self.rect.height
+
+    def _cells(self, surface, cells, y, color):
+        x = self.rect.x
+        for (_, share, align), cell in zip(self.columns, cells):
+            w = share * self.rect.width
+            drawText(surface, color, self.font, x + (w - 4 if align == "right" else 0), y, cell, justify=align)
+            x += w
+
+    def draw(self, surface, font, mouse):
+        self._cells(surface, [c[0] for c in self.columns], self.rect.y, HEADER_COLOR)
+        for i, (cells, lit, action) in enumerate(self._rows):
+            y = self.rect.y + (i + 1) * self._line
+            row = pygame.Rect(self.rect.x - 4, y - 2, self.rect.width + 8, self._line)
+            if lit:
+                pygame.draw.rect(surface, TAB_ON_COLOR, row, 0, 3)
+            elif action and row.collidepoint(mouse):
+                pygame.draw.rect(surface, BUTTON_COLOR, row, 0, 3)
+            self._cells(surface, cells, y, TEXT_COLOR if lit or action else NOTE_COLOR)
+
+    def press(self, pos):
+        i = int((pos[1] - self.rect.y) // self._line) - 1
+        if 0 <= i < len(self._rows) and self._rows[i][2]:
+            return self._rows[i][2]()
+        return None
 
 
 class Slider(Widget):
@@ -246,8 +317,10 @@ class Panel:
 
     def _give_fonts(self, widgets):
         for widget in widgets:
-            if isinstance(widget, Text):
+            if hasattr(widget, "small"):
                 widget.font = self.small_font if widget.small else self.font
+            if isinstance(widget, Choice):
+                widget.tab_font = self.small_font
             for attr in ("children", "widgets"):
                 self._give_fonts(getattr(widget, attr, ()))
 
