@@ -100,6 +100,13 @@ class BasePlanner:
 
     # ---------------- Moving
 
+    def reached(self, drone, point):
+        """True if the drone is at `point`, or next to it while a parked drone (one with no route) sits on it."""
+        if drone.position == point:
+            return True
+        return steps_between(drone.position, point) == 1 and any(
+            d.position == point and not d.route for d in self.drones if d is not drone)
+
     def step_towards(self, drone, goal):
         """Sets the drone's route to one cardinal step that closes in on `goal`, going round other drones if it can."""
         x, y = drone.position
@@ -116,11 +123,34 @@ class BasePlanner:
         occupied = {d.position for d in self.drones if d is not drone}
         free = [cell for _, cell in options if cell not in occupied]
         if not free and drone.blockedTicks >= self.SIDESTEP_AFTER:
-            # Stuck behind a drone: keep right, so two drones meeting head-on pass on opposite sides
-            mx, my = options[0][1][0] - x, options[0][1][1] - y
-            sides = ((-my, mx), (my, -mx), (-mx, -my))  # right, left, back (y grows downwards)
-            free = [(x + sx, y + sy) for sx, sy in sides if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
+            # Stuck behind drones: take the first step of the shortest way round all of them
+            around = self.step_around(drone.position, goal, occupied)
+            if around:
+                free = [around]
+            else:  # boxed in: keep right, so two drones meeting head-on pass on opposite sides
+                mx, my = options[0][1][0] - x, options[0][1][1] - y
+                sides = ((-my, mx), (my, -mx), (-mx, -my))  # right, left, back (y grows downwards)
+                free = [(x + sx, y + sy) for sx, sy in sides if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
         drone.route = [free[0] if free else options[0][1]]
+
+    def step_around(self, start, goal, occupied):
+        """First step of the shortest cardinal route from start to goal that avoids `occupied` cells; None if there is none."""
+        if goal in occupied:
+            return None
+        cameFrom = {start: None}
+        queue = collections.deque([start])
+        while queue:
+            cell = queue.popleft()
+            if cell == goal:
+                while cameFrom[cell] != start:
+                    cell = cameFrom[cell]
+                return cell
+            for dx, dy in NEIGHBOURS:
+                nxt = (cell[0] + dx, cell[1] + dy)
+                if nxt not in cameFrom and nxt not in occupied and self.grid.in_bounds(*nxt):
+                    cameFrom[nxt] = cell
+                    queue.append(nxt)
+        return None
 
     def resolve_moves(self):
         """Lets a drone step unless its next cell is held by a drone staying put, already claimed, or a swap."""
@@ -264,7 +294,7 @@ class Inflate(BasePlanner):
         needy = []
         for drone in self.drones:
             points = self.legs.get(drone.index, [])
-            while points and drone.position == points[0]:
+            while points and self.reached(drone, points[0]):
                 points.pop(0)
             if not points or drone.index not in busy:
                 self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
@@ -491,7 +521,7 @@ class Boustrophedon(BasePlanner):
             return
         for drone in self.drones:
             points = self.waypoints[drone.index]
-            while points and drone.position == points[0]:
+            while points and self.reached(drone, points[0]):
                 points.pop(0)
             if points:
                 self.step_towards(drone, points[0])

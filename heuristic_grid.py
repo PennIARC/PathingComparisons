@@ -32,9 +32,14 @@ if __name__ == "__main__":
     parser.add_argument("count", type=int, nargs="?", default=20, help="maps per density (seeds 0 .. count-1)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--turn", type=int, default=0, help="extra ticks per 90 degree turn")
+    parser.add_argument("--fixed", nargs="*", default=[], metavar="NAME=VALUE",
+                        help="hold a setting at one value instead of trying them all, e.g. HOLD_PATH=False")
     args = parser.parse_args()
-    configs = [("bous", {})] + [("inflate", dict(zip(Inflate.SETTINGS, values)))
-                                for values in itertools.product(*Inflate.SETTINGS.values())]
+    options = dict(Inflate.SETTINGS)
+    for item in args.fixed:
+        name, value = item.split("=")
+        options[name] = [v for v in options[name] if str(v) == value]
+    configs = [("bous", {})] + [("inflate", dict(zip(options, values))) for values in itertools.product(*options.values())]
     jobs = [(alg, settings, kind, seed, args.turn) for alg, settings in configs for kind in MAP_KINDS for seed in range(args.count)]
     results = {}
     with multiprocessing.Pool(args.workers, initializer=os.nice, initargs=(10,)) as pool:
