@@ -1,19 +1,24 @@
 """The simulation itself, with no drawing. Run `python3 Sim.py` to run it headless to the end."""
 import random
 
+import numpy as np
+
 from Drones import NUM_DRONES, spawn_drones
 from Grid import GRID_HEIGHT, GRID_WIDTH, NEIGHBOURS, Grid
-from Pathing import Planner
+import clearance
+from algs import ALGS
 
-MINE_RATE = 0.08  # fraction of the real map's cells that are mines
-MINE_ROUNDS = 3   # mines are placed in this many rounds; from the second round on they favour existing ones
-CLUSTER_WEIGHT = 3.0  # in those later rounds a cell next to a mine is this many times as likely (1 = no clustering)
+MINE_RATE = 0.0225   # fraction of the real map's cells that are mines (135 on the 40 x 150 field, as in GridTesting)
+MINE_ROUNDS = 1      # mines are placed in this many rounds; from the second round on they favour existing ones
+CLUSTER_WEIGHT = 1.0 # in those later rounds a cell next to a mine is this many times as likely (1 = no clustering)
+CLEAR_ROWS = 3       # rows at each end of the field kept free of mines (GridTesting's safe buffer)
 
 
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, clusterWeight=CLUSTER_WEIGHT,
-                 mineRounds=MINE_ROUNDS, seed=None, keepHistory=False, width=None, height=None, mines=None):
+                 mineRounds=MINE_ROUNDS, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate"):
         self.numDrones = numDrones
+        self.alg = alg  # key into algs.ALGS
         self.clusterWeight = clusterWeight
         self.mineRounds = mineRounds
         self.size = (width or GRID_WIDTH, height or GRID_HEIGHT)
@@ -35,15 +40,29 @@ class Simulation:
         self.knownMines = set()  # (x, y) mine cells seen so far, shared by every drone
         self.cellPasses = {}         # (cell, cell) -> times any drone has flown between them, shared by every drone
         self.drones = spawn_drones(self.world, self.knownMines, self.cellPasses, self.numDrones)
-        self.planner = Planner(self.liveMap, self.drones, self.knownMines)
+        self.planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
         self.place_mines()
-        self.planner.assign()
+        self.optimal = self.compute_optimal()
         self.record_visits()
         self.sense()
-        self.planner.plan(self.tick)
+        self.planner.assign()
         self.version += 1
+
+    def set_alg(self, alg):
+        """Switches algorithm and resets on the same map."""
+        self.alg = alg
+        self.reset()
+
+    def compute_optimal(self):
+        """{"width", "path"} of the best path on the true map: widest, then shortest."""
+        mines = np.zeros((self.world.height, self.world.width), dtype=bool)
+        for y, row in enumerate(self.world.cells):
+            for x, cell in enumerate(row):
+                mines[y, x] = cell.isMine
+        width, path = clearance.widest_path(clearance.distance_to_mines(mines), clearance.start_cell(self.world.width, self.world.height))
+        return {"width": width, "path": path}
 
     def _settings_key(self):
         return self.mine_count(), round(self.clusterWeight, 3), self.mineRounds
@@ -108,7 +127,8 @@ class Simulation:
         # Seeded, so the same settings and seed always give the same layout
         rng = random.Random(self.seed)
         spawnCells = {d.position for d in self.drones}
-        free = [(x, y) for y in range(self.world.height) for x in range(self.world.width) if (x, y) not in spawnCells]
+        free = [(x, y) for y in range(CLEAR_ROWS, self.world.height - CLEAR_ROWS) for x in range(self.world.width)
+                if (x, y) not in spawnCells]
         total = min(self.mine_count(), len(free))
         mines = set()
         for turn in range(self.mineRounds):
@@ -139,7 +159,7 @@ class Simulation:
             drone.sense(self.world, self.liveMap)
 
     def finished(self):
-        return all(drone.finished() for drone in self.drones)
+        return self.planner.done
 
     def step(self):
         """Advances the sim by one tick: drones that can move take one step, everyone looks around, then re-plans.
@@ -166,20 +186,21 @@ class Simulation:
     def _snapshot(self):
         """Everything step_back() needs to undo a tick. Hand-copied because a generic deep copy is too slow per tick."""
         cells = [[(c.droneAllocationIndex, c.searched, c.isMine, tuple(c.visitedBy)) for c in row] for row in self.liveMap.cells]
-        return cells, set(self.knownMines), dict(self.cellPasses), [drone.clone() for drone in self.drones]
+        return cells, set(self.knownMines), dict(self.cellPasses), [drone.clone() for drone in self.drones], self.planner.get_state()
 
     def step_back(self):
         """Undoes the last tick. Needs keepHistory=True. Returns False if there is nothing to undo."""
         if not self.history:
             return False
-        cells, self.knownMines, self.cellPasses, self.drones = self.history.pop()
+        cells, self.knownMines, self.cellPasses, self.drones, plannerState = self.history.pop()
         for row, savedRow in zip(self.liveMap.cells, cells):
             for cell, (allocation, searched, isMine, visitedBy) in zip(row, savedRow):
                 cell.droneAllocationIndex, cell.searched, cell.isMine, cell.visitedBy = allocation, searched, isMine, list(visitedBy)
         self.liveMap.touch()
         for drone in self.drones:
             drone.mines, drone.passCounts = self.knownMines, self.cellPasses
-        self.planner = Planner(self.liveMap, self.drones, self.knownMines)
+        self.planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
+        self.planner.set_state(plannerState)
         self.tick -= 1
         self.version += 1
         return True
@@ -192,11 +213,12 @@ class Simulation:
 
 
 if __name__ == "__main__":
-    sim = Simulation()
+    import sys
+
+    sim = Simulation(alg=sys.argv[1] if len(sys.argv) > 1 else "inflate", seed=int(sys.argv[2]) if len(sys.argv) > 2 else None)
     while sim.step():
         pass
-    total = sim.liveMap.width * sim.liveMap.height
-    free = total - sim.mine_count()
-    flownOver = len(set().union(*(d.visited for d in sim.drones)))
-    print(f"finished in {sim.tick} ticks | flew over {flownOver} / {free} free cells | saw {sim.searched_count()} / {total} cells | "
-          f"found {sim.known_mine_count()} / {sim.mine_count()} mines | seed {sim.seed}")
+    result, best = sim.planner.result, sim.optimal
+    length = len(result["path"]) - 1 if result["path"] else None
+    print(f"{sim.alg}: {sim.tick} ticks | width {result['width']} (best {best['width']}) | "
+          f"length {length} (best {len(best['path']) - 1 if best['path'] else None}) | seed {sim.seed}")

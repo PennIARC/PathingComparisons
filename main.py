@@ -7,8 +7,10 @@ import time
 import pygame
 
 from Sim import Simulation
-from palette import (BACKGROUND_COLOR, BUTTON_COLOR, BUTTON_HOVER_COLOR, CURSOR_COLOR, FPS_COLOR, MINE_COLOR,
-                     SEEN_COLOR, SLIDER_HANDLE_COLOR, TEXT_COLOR, UNSEEN_COLOR)
+import clearance
+from algs import ALGS
+from palette import (BACKGROUND_COLOR, BUTTON_COLOR, BUTTON_HOVER_COLOR, CURSOR_COLOR, DONE_PATH_COLOR, FPS_COLOR, MINE_COLOR,
+                     OPTIMAL_COLOR, PATH_COLOR, SEEN_COLOR, SLIDER_HANDLE_COLOR, TEXT_COLOR, UNSEEN_COLOR)
 from text import drawText
 from fontDict import fonts
 
@@ -16,16 +18,15 @@ from fontDict import fonts
 FPS = 60
 WINDOW_AREA = 0.95      # share of the free screen area (not under the menu bar or dock) the window fills
 TITLE_BAR_H = 28        # px the window's own title bar takes on macOS, counted as part of the window
-SCALE_DOWN_FACTOR = 2   # draw at 1/2 resolution and scale up, as in GridTesting
+SCALE_DOWN_FACTOR = 1   # draw at full resolution: the 40 x 150 field needs every pixel
 PADDING = 20            # px (in scaled-down space) kept clear around each grid
 TITLE_H = 16            # px above each grid for its title
 BAR_H = 36              # px at the bottom for the buttons
 TILE_GAP = 1            # px between cells, which is what makes the grid visible
 STEPS_PER_SECOND = 40   # auto-step speed while playing
-ALLOCATION_OPACITY = 0.6   # middle grid: how strongly a drone's colour tints its cells
-VISIT_OUTLINE = 2          # middle grid: thickness in scaled-down px of the outline a visiting drone leaves on a cell
-MAX_MINE_RATE = 0.3    # right-hand end of the mine slider
-MINE_RATE_STEP = 0.005 # the slider moves in steps of this size (0.5%)
+BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cells
+MAX_MINE_RATE = 0.1        # right-hand end of the mine slider
+MINE_RATE_STEP = 0.0025    # the slider moves in steps of this size (0.25%)
 MAX_CLUSTER_WEIGHT = 20.0  # right-hand end of the clustering slider; its left-hand end is 1x (no clustering)
 CLUSTER_WEIGHT_STEP = 0.5
 MAX_MINE_ROUNDS = 12   # right-hand end of the rounds slider; its left-hand end is 1 round
@@ -49,45 +50,51 @@ def drone_view_color(sim, x, y):
     return SEEN_COLOR if cell.searched else UNSEEN_COLOR
 
 
-def allocation_color(sim, x, y):
-    """Middle grid: each cell tinted with the colour of the drone it is assigned to.
+_overlay_cache = {}
 
-    Cells found to be mines are assigned to nobody and are left blank, so
-    they cannot be mistaken for free cells a drone skipped.
-    """
-    index = sim.liveMap.cells[y][x].droneAllocationIndex
-    if index is None:
-        return BACKGROUND_COLOR
-    return blend(UNSEEN_COLOR, sim.drones[index].color, ALLOCATION_OPACITY)
+
+def path_overlay(sim, which):
+    """(path cells, band cells) for the planner's current path ("plan") or the true optimum ("best"), cached per sim version."""
+    key = (id(sim), sim.version, which)
+    if key not in _overlay_cache:
+        _overlay_cache.clear()
+        if which == "plan":
+            path, k = sim.planner.path, sim.planner.pathWidth
+        else:
+            path, k = sim.optimal["path"] or [], sim.optimal["width"]
+        cells = set(path)
+        _overlay_cache[key] = (cells, clearance.band(path, k, sim.world.width, sim.world.height) - cells if path else set())
+    return _overlay_cache[key]
+
+
+def plan_color(sim, x, y):
+    """Middle grid: what the drones know, with the path the algorithm has in mind (its answer, once done) and its band."""
+    cell = sim.liveMap.cells[y][x]
+    if cell.isMine:
+        return MINE_COLOR
+    base = SEEN_COLOR if cell.searched else UNSEEN_COLOR
+    path, band = path_overlay(sim, "plan")
+    color = DONE_PATH_COLOR if sim.finished() else PATH_COLOR
+    if (x, y) in path:
+        return color
+    return blend(base, color, BAND_OPACITY) if (x, y) in band else base
 
 
 def mines_color(sim, x, y):
-    """Right grid: every mine on the real map, whether or not a drone has seen it."""
-    return MINE_COLOR if sim.world.cells[y][x].isMine else UNSEEN_COLOR
-
-
-def draw_visit_outlines(surface, sim, x, y, rect):
-    """Middle grid: one outline per drone that has flown over the cell, in that drone's colour.
-
-    The first visitor's outline is outermost and later ones nest inside it.
-    With three or more the outlines thin out so they all still fit.
-    """
-    visitedBy = sim.liveMap.cells[y][x].visitedBy
-    if not visitedBy:
-        return
-    thickness = VISIT_OUTLINE if len(visitedBy) <= 2 else max(1, rect.width // (2 * len(visitedBy) + 1))
-    for i, index in enumerate(visitedBy):
-        ring = rect.inflate(-2 * i * thickness, -2 * i * thickness)
-        if ring.width <= 0:
-            break
-        pygame.draw.rect(surface, sim.drones[index].color, ring, thickness if ring.width > 2 * thickness else 0)
+    """Right grid: every mine on the real map, with the best path (widest, then shortest) and its band."""
+    if sim.world.cells[y][x].isMine:
+        return MINE_COLOR
+    path, band = path_overlay(sim, "best")
+    if (x, y) in path:
+        return OPTIMAL_COLOR
+    return blend(UNSEEN_COLOR, OPTIMAL_COLOR, BAND_OPACITY) if (x, y) in band else UNSEEN_COLOR
 
 
 # (title, cell colour function, optional function that draws extra detail on top of each cell)
 VIEWS = [
     ("Drone view", drone_view_color, None),
-    ("Allocation", allocation_color, draw_visit_outlines),
-    ("Mines", mines_color, None),
+    ("Plan", plan_color, None),
+    ("Mines + best path", mines_color, None),
 ]
 
 
@@ -145,6 +152,20 @@ def draw_drones(surface, layer, trail_layer, sim, tile_size, position):
     for drone in sim.drones:
         drone.draw(layer, origin, tile_size * scale)
     surface.blit(pygame.transform.smoothscale(layer, size), area)
+
+
+def result_text(sim):
+    """One line comparing the algorithm's answer (or current aim) with the best path on the true map."""
+    best = sim.optimal
+    bestLength = len(best["path"]) - 1 if best["path"] else "-"
+    planner = sim.planner
+    if sim.finished():
+        result = planner.result
+        length = len(result["path"]) - 1 if result["path"] else "-"
+        return (f"{sim.alg} done in {sim.tick} ticks: clearance {result['width']} (best {best['width']}), "
+                f"length {length} (best {bestLength})")
+    aim = f"aiming at clearance {planner.pathWidth}" if planner.path else "sweeping"
+    return f"{sim.alg} running, {aim} | best: clearance {best['width']}, length {bestLength}"
 
 
 class Button:
@@ -236,8 +257,8 @@ def main():
     screen2 = pygame.Surface((screen_width, screen_height)).convert()
     screen2_scaled = pygame.Surface(screen.get_size()).convert()  # full-size copy, rebuilt only when the sim changes
     screenUI = pygame.Surface((screen_width, screen_height)).convert_alpha()
-    font_regular = fonts[f"regular{int(25 / (SCALE_DOWN_FACTOR ** (1 / 1.5)))}"]
-    font_small = fonts[f"regular{int(18 / (SCALE_DOWN_FACTOR ** (1 / 1.5)))}"]
+    font_regular = fonts["regular18"]
+    font_small = fonts["regular13"]
 
     # Optional starting map, e.g. to replay one that stress_test.py flagged
     parser = argparse.ArgumentParser(description="Path planning visualizer")
@@ -245,17 +266,19 @@ def main():
     parser.add_argument("--mines", type=float, help="share of cells that are mines, e.g. 0.2")
     parser.add_argument("--clustering", type=float, help="clustering multiplier, e.g. 10")
     parser.add_argument("--rounds", type=int, help="mine placement rounds, e.g. 8")
+    parser.add_argument("--alg", choices=list(ALGS), help="search algorithm to start with (default inflate)")
     args = parser.parse_args()
-    options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "clusterWeight": args.clustering, "mineRounds": args.rounds}
+    options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "clusterWeight": args.clustering,
+               "mineRounds": args.rounds, "alg": args.alg}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
     tile_size, positions = layout_grids((screen_width, screen_height), sim.world.width, sim.world.height, len(VIEWS))
     drone_layer_scale = tile_size * SCALE_DOWN_FACTOR * TRAIL_SUPERSAMPLE
     drone_layer = pygame.Surface((sim.world.width * drone_layer_scale, sim.world.height * drone_layer_scale)).convert()
     trail_layer = drone_layer.copy()
 
-    # ---------------- Bottom bar: Play, Back, Step, Reset, Randomize, the three mine sliders, then the tick counter
-    button_h, gap = 20, 6
-    widths = [44, 44, 44, 46, 74]
+    # ---------------- Bottom bar: Play, Back, Step, Reset, Randomize, algorithm, the three mine sliders, then the tick counter
+    button_h, gap = 22, 6
+    widths = [44, 44, 44, 46, 74, 96]
     slider_w, status_w = 56, 60
     # (start value, left end, right end, step, what to call while dragging, label text, label width)
     slider_specs = [
@@ -270,10 +293,10 @@ def main():
     x = (screen_width - bar_w) // 2
     bar_y = screen_height - BAR_H + (BAR_H - button_h) // 2 - 4
     buttons = []
-    for label, w in zip(["Play", "Back", "Step", "Reset", "Randomize"], widths):
+    for label, w in zip(["Play", "Back", "Step", "Reset", "Randomize", ""], widths):
         buttons.append(Button((x, bar_y, w, button_h), label))
         x += w + gap
-    play_button, back_button, step_button, reset_button, randomize_button = buttons
+    play_button, back_button, step_button, reset_button, randomize_button, alg_button = buttons
     sliders = []  # (slider, x of its label)
     for value, low, high, step, apply, label, label_w in slider_specs:
         slider = Slider((x + 6, bar_y, slider_w, button_h), value, low, high, step, apply, label)
@@ -330,6 +353,10 @@ def main():
                 elif randomize_button.hit((mx, my)):
                     sim.randomize()
                     playing = False
+                elif alg_button.hit((mx, my)):  # next algorithm, same map
+                    names = list(ALGS)
+                    sim.set_alg(names[(names.index(sim.alg) + 1) % len(names)])
+                    playing = False
                 else:
                     for slider, _ in sliders:
                         slider.dragging = slider.hit((mx, my))
@@ -354,6 +381,7 @@ def main():
             if sim.finished():
                 playing = False
         play_button.label = "Pause" if playing else "Play"
+        alg_button.label = f"alg: {sim.alg}"
 
         # ---------------- Grids: redraw and rescale only when the sim changed
         version = (sim.version, sim.world.version, sim.liveMap.version)
@@ -371,6 +399,7 @@ def main():
             slider.draw(screenUI)
             drawText(screenUI, TEXT_COLOR, font_small, label_x, text_y, slider.label())
         drawText(screenUI, TEXT_COLOR, font_small, status_x, text_y, f"tick {sim.tick}" + ("  done" if sim.finished() else ""))
+        drawText(screenUI, TEXT_COLOR, font_small, PADDING, 4, result_text(sim))
         drawText(screenUI, FPS_COLOR, font_regular, 5, screen_height - 30 / (SCALE_DOWN_FACTOR ** (1 / 1.8)),
                  str(round(clock.get_fps())), BACKGROUND_COLOR, 1, antiAliasing=False)
         pygame.draw.circle(screenUI, BACKGROUND_COLOR, (mx + 1, my + 1), 2, 1)

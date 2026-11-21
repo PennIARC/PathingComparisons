@@ -40,4 +40,8 @@ SLIDER_HANDLE_COLOR = Neutral.text
 BUTTON_COLOR = Neutral.cell
 BUTTON_HOVER_COLOR = Neutral.grey_blue
 
+PATH_COLOR = Neutral.white             # path the algorithm is working on
+DONE_PATH_COLOR = Palette.green        # the path it declared
+OPTIMAL_COLOR = Palette.amber          # the best path on the true map
+
 DRONE_COLORS = [Palette.pink, Palette.amber, Palette.green, Palette.cyan]

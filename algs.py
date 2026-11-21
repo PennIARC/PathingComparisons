@@ -1,0 +1,305 @@
+"""Search algorithms. Each finds the widest walkable path across the minefield, then declares it.
+
+Sensing is perfect: every drone sees the 3 x 3 cells around it each tick, with
+no missed mines and no false alarms. Drones fly over mines freely and move
+one cell left, right, up or down per tick; two drones never share a cell.
+
+Every planner has the interface Sim.py expects:
+    Planner(grid, drones, mines)  grid: the live map; mines: shared set of (x, y) mine cells seen so far
+    assign()                      once at tick 0
+    plan(tick)                    after every tick: set each drone's `route` (next cell first)
+    resolve_moves()               before every tick: the set of drones allowed to step
+and, once it has proven its answer, sets `done` and `result` = {"width": k, "path": [cells]}.
+
+How an answer is proven is the same for all of them. The optimistic map counts
+unseen cells as free, so its widest path is an upper bound on the true one.
+The pessimistic map counts unseen cells as mines, so any path on it is
+certainly safe at its width. When the two widths meet, the answer is the
+optimum width, and the path declared is the shortest one at that width on the
+pessimistic map.
+"""
+import copy
+import math
+
+import numpy as np
+
+import clearance
+from Grid import NEIGHBOURS
+
+
+class BasePlanner:
+    REFS = ("grid", "drones", "mines")  # shared objects, re-linked by the sim instead of copied in its undo history
+    SIDESTEP_AFTER = 2  # ticks a drone waits behind another before stepping to one side
+    MAX_CLEARANCE = 5   # widest clearance any planner aims for (the artifact's maxClear); None for no cap
+
+    def __init__(self, grid, drones, mines):
+        self.grid = grid
+        self.drones = drones
+        self.mines = mines
+        self.start = clearance.start_cell(grid.width, grid.height)
+        self.done = False
+        self.result = None
+        self.path = []      # the path the planner currently has in mind, for the visualizer
+        self.pathWidth = 0  # the width it is aiming that path at
+
+    # ---------------- Undo history
+
+    def get_state(self):
+        return copy.deepcopy({name: value for name, value in vars(self).items() if name not in self.REFS})
+
+    def set_state(self, state):
+        for name, value in copy.deepcopy(state).items():
+            setattr(self, name, value)
+
+    # ---------------- Maps
+
+    def seen_mask(self):
+        return np.array([[cell.searched for cell in row] for row in self.grid.cells])
+
+    def mine_mask(self):
+        mask = np.zeros((self.grid.height, self.grid.width), dtype=bool)
+        for x, y in self.mines:
+            mask[y, x] = True
+        return mask
+
+    def optimistic_dist(self):
+        return clearance.distance_to_mines(self.mine_mask())
+
+    def pessimistic_dist(self):
+        blocked = self.mine_mask() | ~self.seen_mask()
+        blocked[self.start[1], self.start[0]] = False  # the person is standing there
+        return clearance.distance_to_mines(blocked)
+
+    def capped(self, k):
+        return k if self.MAX_CLEARANCE is None else min(k, self.MAX_CLEARANCE)
+
+    def seen(self, cell):
+        return self.grid.cells[cell[1]][cell[0]].searched
+
+    def check_proven(self):
+        """Declares the answer if the optimistic and pessimistic widths meet. Returns True if it did."""
+        upper = self.capped(clearance.max_width(self.optimistic_dist(), self.start))
+        pessimistic = self.pessimistic_dist()
+        if upper == 0 or clearance.connects(pessimistic, upper, self.start):
+            self.finish(upper, pessimistic)
+            return True
+        return False
+
+    def finish(self, k, pessimistic=None):
+        """Declares width k, with the shortest certainly-safe path at that width."""
+        pessimistic = self.pessimistic_dist() if pessimistic is None else pessimistic
+        path = clearance.shortest_path(pessimistic, k, self.start) if k else None
+        self.done = True
+        self.result = {"width": k if path else 0, "path": path}
+        self.path, self.pathWidth = path or [], k
+        for drone in self.drones:
+            drone.route = []
+
+    # ---------------- Moving
+
+    def step_towards(self, drone, goal):
+        """Sets the drone's route to one cardinal step that closes in on `goal`, going round other drones if it can."""
+        x, y = drone.position
+        dx, dy = goal[0] - x, goal[1] - y
+        if not dx and not dy:
+            drone.route = []
+            return
+        options = []
+        if dx:
+            options.append((abs(dx), (x + (1 if dx > 0 else -1), y)))
+        if dy:
+            options.append((abs(dy), (x, y + (1 if dy > 0 else -1))))
+        options.sort(reverse=True)  # close the bigger gap first
+        occupied = {d.position for d in self.drones if d is not drone}
+        free = [cell for _, cell in options if cell not in occupied]
+        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER:  # stuck behind a drone: step to one side
+            free = [(x + sx, y + sy) for sx, sy in NEIGHBOURS
+                    if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
+        drone.route = [free[0] if free else options[0][1]]
+
+    def resolve_moves(self):
+        """Lets a drone step unless its next cell is held by a drone staying put, already claimed, or a swap."""
+        wants = {d: d.route[0] for d in self.drones if d.route}
+        at = {d.position: d for d in self.drones}
+        moving = set(wants)
+        changed = True
+        while changed:
+            changed = False
+            entering = set()
+            for drone in sorted(moving, key=lambda d: d.index):
+                cell = wants[drone]
+                occupant = at.get(cell)
+                swap = occupant in moving and wants[occupant] == drone.position
+                if cell in entering or (occupant not in (None, drone) and (occupant not in moving or swap)):
+                    moving.discard(drone)
+                    changed = True
+                    break
+                entering.add(cell)
+        return moving
+
+
+def steps_between(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+
+class Inflate(BasePlanner):
+    """Bottom-up mine inflation, ported from the Minefield Scan Planner artifact ("inflate until disconnected, back off one").
+
+    Kopt is the widest level that still connects on the optimistic map; Lexp the
+    widest level whose whole band (cells within k - 1 of the path) has been seen
+    and found clear. While Lexp < Kopt the drones explore level k, picked by
+    bisecting the range Lexp + 1 .. Kopt: plan the shortest level-k path on the
+    optimistic map and scan every unseen cell of its band. A mine turning up
+    replans; a band seen all clear raises Lexp. Once Lexp reaches Kopt, the
+    level above is already cut by seen mines, so Lexp is the optimum.
+
+    With perfect sensing the artifact's prove and certify phases have nothing
+    left to do (a seen cell is certain), so they are folded into that stop. Its
+    one-drone fallback team is left out. Drones pick work with the artifact's
+    default leg planner (planNeedLeg): from each of the CANDIDATES nearest
+    unclaimed band cells, and from where the drone is, try a straight leg in
+    each direction, extended until LEG_GAP cells in a row add nothing; fly the
+    leg that sees the most new band cells per tick of leg, and claim them.
+    """
+
+    CANDIDATES = 14  # artifact default `candidates`
+    LEG_GAP = 6      # artifact default `legGap`
+
+    def __init__(self, grid, drones, mines):
+        super().__init__(grid, drones, mines)
+        self.Kopt = 0
+        self.Lexp = 0
+        self.k = 0
+        self.need = set()    # unseen cells in the band of the level-k path
+        self.claims = {}     # need cell -> index of the drone whose leg will see it
+        self.legs = {}       # drone index -> cells still to fly to: the leg's start, then its end
+        self.mineCount = 0   # mines known at the last decide(); more means replan
+
+    def assign(self):
+        self.decide()
+        if not self.done:
+            self.move_drones()
+
+    def decide(self):
+        """Re-picks the level to explore and its path, or declares the answer."""
+        self.mineCount = len(self.mines)
+        optimistic = self.optimistic_dist()
+        self.Kopt = self.capped(clearance.max_width(optimistic, self.start))
+        while True:
+            if self.Lexp >= self.Kopt:
+                self.finish(self.Kopt)
+                return
+            self.k = math.ceil((self.Lexp + 1 + self.Kopt) / 2)  # the artifact's default "bisect" level policy
+            self.path = clearance.shortest_path(optimistic, self.k, self.start)
+            self.pathWidth = self.k
+            self.need = {cell for cell in clearance.band(self.path, self.k, self.grid.width, self.grid.height) if not self.seen(cell)}
+            if self.need:
+                break
+            self.Lexp = self.k  # the band is already all seen and clear
+        # Drones keep flying their legs, as in the artifact; one whose claimed cells all drop out picks a new leg
+        self.claims = {cell: i for cell, i in self.claims.items() if cell in self.need}
+
+    def plan(self, tick=0):
+        if self.done:
+            return
+        if len(self.mines) != self.mineCount:
+            self.decide()
+        else:
+            self.need = {cell for cell in self.need if not self.seen(cell)}
+            self.claims = {cell: i for cell, i in self.claims.items() if cell in self.need}
+            if not self.need:
+                self.Lexp = self.k
+                self.decide()
+        if not self.done:
+            self.move_drones()
+
+    def move_drones(self):
+        for drone in self.drones:
+            points = self.legs.get(drone.index, [])
+            while points and drone.position == points[0]:
+                points.pop(0)
+            if not points or not any(i == drone.index for i in self.claims.values()):
+                points = self.plan_leg(drone)
+            self.legs[drone.index] = points
+            if points:
+                self.step_towards(drone, points[0])
+            else:
+                drone.route = []
+
+    def plan_leg(self, drone):
+        """The artifact's planNeedLeg on a cardinal grid where every tick is one cell and the drone always scans."""
+        self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
+        open_cells = {cell for cell in self.need if cell not in self.claims}
+        if not open_cells:
+            return []
+        here = drone.position
+        nearest = sorted(open_cells, key=lambda c: (steps_between(here, c), c[1], c[0]))[:self.CANDIDATES]
+        best, bestScore = None, -1.0
+        for start in nearest + [here]:
+            for ux, uy in NEIGHBOURS:
+                x, y = start
+                seen, k, last, legLength = set(), 0, 0, 0
+                while self.grid.in_bounds(x, y):
+                    gain = {(xx, yy) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)} & open_cells - seen
+                    if gain:
+                        seen |= gain
+                        last = k
+                    if k - last >= self.LEG_GAP:
+                        break
+                    k += 1
+                    x, y = x + ux, y + uy
+                if not seen:
+                    continue
+                end = (start[0] + ux * last, start[1] + uy * last)
+                score = len(seen) / (last + 1)  # the artifact scores a leg without its transit
+                if score > bestScore:
+                    bestScore, best = score, (start, end, seen)
+        start, end, seen = best
+        for cell in seen:
+            self.claims[cell] = drone.index
+        return [start, end]
+
+
+class Boustrophedon(BasePlanner):
+    """Baseline lawnmower: no knowledge of the path is used to steer.
+
+    The field is cut into lanes 3 cells wide (one drone's view), split into four
+    contiguous groups, one per drone, left to right. Each drone flies its lanes
+    end to end, snaking up one and down the next, nearest lane first. Every
+    tick it checks whether the answer is proven, and stops as soon as it is.
+    """
+
+    def __init__(self, grid, drones, mines):
+        super().__init__(grid, drones, mines)
+        self.waypoints = {}  # drone index -> cells still to fly to, in order
+
+    def assign(self):
+        width, height = self.grid.width, self.grid.height
+        lanes = sorted({min(cx, width - 2) for cx in range(1, width + 1, 3)})  # centres, so the views tile the width
+        n = len(self.drones)
+        for k, drone in enumerate(sorted(self.drones, key=lambda d: d.position[0])):
+            mine = lanes[k * len(lanes) // n:(k + 1) * len(lanes) // n]
+            if abs(mine[-1] - drone.position[0]) < abs(mine[0] - drone.position[0]):
+                mine = mine[::-1]  # start with the lane nearest the drone
+            points, y = [], drone.position[1]
+            for cx in mine:
+                end = 0 if y == height - 1 else height - 1
+                points += [(cx, y), (cx, end)]
+                y = end
+            self.waypoints[drone.index] = points
+        self.plan()
+
+    def plan(self, tick=0):
+        if self.done or self.check_proven():
+            return
+        for drone in self.drones:
+            points = self.waypoints[drone.index]
+            while points and drone.position == points[0]:
+                points.pop(0)
+            if points:
+                self.step_towards(drone, points[0])
+            else:
+                drone.route = []
+
+
+ALGS = {"inflate": Inflate, "bous": Boustrophedon}

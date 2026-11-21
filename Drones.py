@@ -60,7 +60,7 @@ class Drone:
         self.trail = [self.position]    # every cell the drone has been in, oldest first
         self.trailLanes = [None]  # for each trail entry, how many earlier flights there were along the step into it
 
-        # Planning state, managed by Pathing.Planner. Add whatever else the planner needs.
+        # Planning state, managed by the planner in algs.py
         self.targets = set()    # this drone's cells still to fly over
         self.route = []         # cell-by-cell steps to the cell it is heading for, next cell first
         self.blockedTicks = 0   # ticks in a row spent waiting behind another drone
