@@ -15,11 +15,12 @@ MAX_CLEARANCE = 5    # default cap on the clearance the algorithms aim for (the 
 
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
-                 turnPenalty=0, maxClearance=MAX_CLEARANCE):
+                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None):
         self.numDrones = numDrones
         self.alg = alg  # key into algs.ALGS
         self.turnPenalty = turnPenalty    # extra ticks a drone spends per 90 degree turn (a U-turn costs two)
         self.maxClearance = maxClearance  # widest clearance the algorithms aim for
+        self.algSettings = dict(algSettings or {})  # planner class attribute -> value, e.g. {"SHARE": "slabs"}
         self.size = (width or GRID_WIDTH, height or GRID_HEIGHT)
         self.fixedMines = mines  # explicit list of (x, y) mine cells; None means place them at random
         self.keepHistory = keepHistory  # snapshot every tick so step_back() works; costs a few ms per tick
@@ -52,7 +53,15 @@ class Simulation:
     def _new_planner(self):
         planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
+        for name, value in self.algSettings.items():
+            if name in getattr(planner, "SETTINGS", {}):
+                setattr(planner, name, value)
         return planner
+
+    def set_alg_setting(self, name, value):
+        """Changes one of the planner's SETTINGS and resets on the same map."""
+        self.algSettings[name] = value
+        self.reset()
 
     def set_turn_penalty(self, penalty):
         """Changes the turn penalty and resets on the same map."""

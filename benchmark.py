@@ -52,9 +52,8 @@ def check_path(sim, result):
     return problems
 
 
-def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE):
-    sim = Simulation(alg=alg, mineRate=rate, seed=seed,
-                     turnPenalty=turnPenalty, maxClearance=maxClearance)
+def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings=None):
+    sim = Simulation(alg=alg, mineRate=rate, seed=seed, turnPenalty=turnPenalty, maxClearance=maxClearance, algSettings=settings)
     problems = []
     started = time.perf_counter()
     while sim.tick < TICK_LIMIT:

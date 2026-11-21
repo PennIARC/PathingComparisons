@@ -18,7 +18,9 @@ certainly safe at its width. When the two widths meet, the answer is the
 optimum width, and the path declared is the shortest one at that width on the
 pessimistic map.
 """
+import collections
 import copy
+import itertools
 import math
 
 import numpy as np
@@ -158,49 +160,88 @@ class Inflate(BasePlanner):
 
     With perfect sensing the artifact's prove and certify phases have nothing
     left to do (a seen cell is certain), so they are folded into that stop. Its
-    one-drone fallback team is left out. Drones pick work with the artifact's
-    default leg planner (planNeedLeg): from each of the CANDIDATES nearest
-    unclaimed band cells, and from where the drone is, try a straight leg in
-    each direction, extended until LEG_GAP cells in a row add nothing; fly the
-    leg that sees the most new band cells per tick of leg, and claim them.
+    one-drone fallback team is left out.
+
+    Drones pick work with the artifact's leg planner (planNeedLeg): from each of
+    the CANDIDATES nearest open band cells, and from where the drone is, try a
+    straight leg in each direction, extended until LEG_GAP cells in a row add
+    nothing, and fly the best-scoring one, claiming the cells it will see.
+    Three settings (see SETTINGS) change how:
+
+    SCORE      "artifact": cells the leg sees / (leg ticks + 1), ignoring the trip there.
+               "travel": cells seen on the trip and the leg / (trip + leg ticks + 1). The trip
+               takes whichever of its two L-shaped routes sees more open cells.
+    SHARE      how drones split the band:
+               "greedy"  each drone that runs out of work takes its best leg, in index order
+               "global"  among the drones out of work, the best (drone, leg) pair goes first, repeatedly
+               "finish"  global, then all four drones' jobs are re-matched if that brings the
+                         last finish forward by more than the cost of the switches
+               "slabs"   drone i owns rows [i*H/4, (i+1)*H/4) for the whole run
+               "zones"   the band is cut into four equal stretches along the path, re-cut when the path changes
+               "blocks"  BLOCK_ROWS-row blocks handed out from the start end, one per drone at a time
+               In the last three a drone with nothing left in its share helps anywhere.
+    HOLD_PATH  keep the current path while its level is unchanged and no mine lies in its band,
+               instead of re-running A* on every new mine.
     """
 
-    CANDIDATES = 14  # artifact default `candidates`
-    LEG_GAP = 6      # artifact default `legGap`
+    CANDIDATES = 14    # artifact default `candidates`
+    LEG_GAP = 6        # artifact default `legGap`
+    SWITCH_COST = 2    # "finish" sharing: ticks charged per drone that changes job
+    BLOCK_ROWS = 15    # "blocks" sharing (artifact default `blockRows`)
+
+    SCORE = "artifact"
+    SHARE = "greedy"
+    HOLD_PATH = False
+    SETTINGS = {
+        "SCORE": ("artifact", "travel"),
+        "SHARE": ("greedy", "global", "finish", "slabs", "zones", "blocks"),
+        "HOLD_PATH": (False, True),
+    }
 
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)
         self.Kopt = 0
         self.Lexp = 0
         self.k = 0
-        self.need = set()    # unseen cells in the band of the level-k path
-        self.claims = {}     # need cell -> index of the drone whose leg will see it
-        self.legs = {}       # drone index -> cells still to fly to: the leg's start, then its end
-        self.mineCount = 0   # mines known at the last decide(); more means replan
+        self.need = set()     # unseen cells in the band of the level-k path
+        self.claims = {}      # need cell -> index of the drone whose leg will see it
+        self.legs = {}        # drone index -> cells still to fly to (trip corner, leg start, leg end)
+        self.legStart = {}    # drone index -> where its leg's scanning starts
+        self.mineCount = 0    # mines known at the last decide(); more means replan
+        self.zoneOf = {}      # "zones": need cell -> zone
+        self.droneZone = {}   # "zones": drone index -> zone
+        self.droneBlock = {}  # "blocks": drone index -> block it is sweeping
 
     def assign(self):
         self.decide()
         if not self.done:
             self.move_drones()
 
+    # ---------------- Levels and the path
+
     def decide(self):
         """Re-picks the level to explore and its path, or declares the answer."""
         self.mineCount = len(self.mines)
         optimistic = self.optimistic_dist()
         self.Kopt = self.capped(clearance.max_width(optimistic, self.start))
+        oldPath = self.path
         while True:
             if self.Lexp >= self.Kopt:
                 self.finish(self.Kopt)
                 return
-            self.k = math.ceil((self.Lexp + 1 + self.Kopt) / 2)  # the artifact's default "bisect" level policy
-            self.path = clearance.shortest_path(optimistic, self.k, self.start)
-            self.pathWidth = self.k
-            self.need = {cell for cell in clearance.band(self.path, self.k, self.grid.width, self.grid.height) if not self.seen(cell)}
+            k = math.ceil((self.Lexp + 1 + self.Kopt) / 2)  # the artifact's default "bisect" level policy
+            keep = self.HOLD_PATH and self.path and k == self.k and all(optimistic[y, x] >= k for x, y in self.path)
+            if not keep:
+                self.path = clearance.shortest_path(optimistic, k, self.start)
+            self.k = self.pathWidth = k
+            self.need = {cell for cell in clearance.band(self.path, k, self.grid.width, self.grid.height) if not self.seen(cell)}
             if self.need:
                 break
-            self.Lexp = self.k  # the band is already all seen and clear
+            self.Lexp = k  # the band is already all seen and clear
         # Drones keep flying their legs, as in the artifact; one whose claimed cells all drop out picks a new leg
         self.claims = {cell: i for cell, i in self.claims.items() if cell in self.need}
+        if self.SHARE == "zones" and (self.path != oldPath or not self.zoneOf):
+            self.split_zones()
 
     def plan(self, tick=0):
         if self.done:
@@ -216,34 +257,172 @@ class Inflate(BasePlanner):
         if not self.done:
             self.move_drones()
 
+    # ---------------- Handing out work
+
     def move_drones(self):
+        busy = {i for i in self.claims.values()}
+        needy = []
         for drone in self.drones:
             points = self.legs.get(drone.index, [])
             while points and drone.position == points[0]:
                 points.pop(0)
-            if not points or not any(i == drone.index for i in self.claims.values()):
-                points = self.plan_leg(drone)
-            self.legs[drone.index] = points
+            if not points or drone.index not in busy:
+                self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
+                self.legs[drone.index] = []
+                needy.append(drone)
+        if needy:
+            self.hand_out(needy)
+        for drone in self.drones:
+            points = self.legs.get(drone.index)
             if points:
                 self.step_towards(drone, points[0])
             else:
                 drone.route = []
 
-    def plan_leg(self, drone):
-        """The artifact's planNeedLeg on a cardinal grid where every tick is one cell and the drone always scans."""
-        self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
-        open_cells = {cell for cell in self.need if cell not in self.claims}
-        if not open_cells:
-            return []
+    def hand_out(self, needy):
+        if self.SHARE in ("global", "finish"):
+            left = list(needy)
+            while left:
+                offers = [(leg["score"], -d.index, d, leg) for d in left for leg in [self.best_leg(d, self.open_cells(d))] if leg]
+                if not offers:
+                    break
+                _, _, drone, leg = max(offers, key=lambda o: (o[0], o[1]))
+                self.take(drone, leg)
+                left.remove(drone)
+            if self.SHARE == "finish":
+                self.rematch()
+        else:
+            for drone in needy:
+                leg = self.best_leg(drone, self.open_cells(drone))
+                if leg:
+                    self.take(drone, leg)
+
+    def take(self, drone, leg):
+        for cell in leg["seen"]:
+            self.claims[cell] = drone.index
+        points = []
+        for cell in (leg["corner"], leg["start"], leg["end"]):
+            if cell is not None and cell != drone.position and (not points or points[-1] != cell):
+                points.append(cell)
+        self.legs[drone.index] = points
+        self.legStart[drone.index] = leg["start"]
+
+    def open_cells(self, drone):
+        """Unclaimed need cells this drone should work on: its share, or everything open if its share is done."""
+        open_ = {cell for cell in self.need if cell not in self.claims}
+        if self.SHARE == "slabs":
+            n = len(self.drones)
+            lo, hi = drone.index * self.grid.height // n, (drone.index + 1) * self.grid.height // n
+            mine = {c for c in open_ if lo <= c[1] < hi}
+        elif self.SHARE == "zones":
+            zone = self.droneZone.get(drone.index)
+            mine = {c for c in open_ if self.zoneOf.get(c) == zone}
+        elif self.SHARE == "blocks":
+            mine = self.block_cells(drone, open_)
+        else:
+            return open_
+        return mine or open_
+
+    def split_zones(self):
+        """Cuts the band into one stretch per drone along the path, equal in unseen cells, and matches drones to them in order."""
+        h = self.k - 1
+        progress = {}
+        for i, (x, y) in enumerate(self.path):
+            for yy in range(y - h, y + h + 1):
+                reach = h - abs(yy - y)
+                for xx in range(x - reach, x + reach + 1):
+                    progress.setdefault((xx, yy), i)
+        cells = sorted(self.need, key=lambda c: (progress.get(c, 0), c))
+        n = len(self.drones)
+        self.zoneOf = {cell: min(n - 1, i * n // max(1, len(cells))) for i, cell in enumerate(cells)}
+
+        def along(drone):  # index of the path cell nearest the drone
+            return min(range(len(self.path)), key=lambda i: steps_between(self.path[i], drone.position))
+        for zone, drone in enumerate(sorted(self.drones, key=lambda d: (along(d), d.index))):
+            self.droneZone[drone.index] = zone
+
+    def block_cells(self, drone, open_):
+        """"blocks": the open cells of the block this drone is sweeping, claiming the next one from the start end when it is done."""
+        rows = self.BLOCK_ROWS
+        counts = collections.Counter(c[1] // rows for c in open_)
+        block = self.droneBlock.get(drone.index)
+        if block is None or not counts.get(block):
+            owned = {b for i, b in self.droneBlock.items() if i != drone.index}
+            order = sorted(counts, reverse=True)  # the start is the bottom row, so higher block numbers come first
+            free = [b for b in order if b not in owned]
+            block = free[0] if free else (max(counts, key=lambda b: (counts[b], b)) if counts else None)
+            self.droneBlock[drone.index] = block
+        return {c for c in open_ if c[1] // rows == block}
+
+    def rematch(self):
+        """"finish": re-matches every drone to the jobs in hand if that brings the last finish forward.
+
+        A job is a drone's remaining work: from its leg's start if it is still on
+        the way there, else from where it is now, through the rest of the leg. A
+        drone's finish is its trip to the job plus the job, plus SWITCH_COST if
+        it is not the job's owner.
+        """
+        jobs = []  # (owner index, resume cell, cells after it, length from the resume cell)
+        for drone in self.drones:
+            points = self.legs.get(drone.index)
+            if not points:
+                continue
+            start = self.legStart[drone.index]
+            if start in points:
+                rest = points[points.index(start) + 1:]
+                resume = start
+            else:
+                rest, resume = points, drone.position
+            length = sum(steps_between(a, b) for a, b in zip([resume] + rest, rest))
+            jobs.append((drone.index, resume, rest, length))
+        if not jobs:
+            return
+        byIndex = {d.index: d for d in self.drones}
+        current = max(steps_between(byIndex[o].position, r) + length for o, r, _, length in jobs)
+        best, bestTime = None, current
+        for drones in itertools.permutations(self.drones, len(jobs)):
+            time = max(steps_between(d.position, r) + length + (self.SWITCH_COST if d.index != o else 0)
+                       for d, (o, r, _, length) in zip(drones, jobs))
+            if time < bestTime:
+                best, bestTime = drones, time
+        if best is None:
+            return
+        owned = collections.defaultdict(list)
+        for cell, i in self.claims.items():
+            owned[i].append(cell)
+        newLegs, newStarts, newClaims = {}, {}, {}
+        for drone, (owner, resume, rest, _) in zip(best, jobs):
+            newLegs[drone.index] = [c for c in [resume] + rest if c != drone.position] or []
+            newStarts[drone.index] = resume
+            for cell in owned[owner]:
+                newClaims[cell] = drone.index
+        self.legs = {d.index: newLegs.get(d.index, []) for d in self.drones}
+        self.legStart = newStarts
+        self.claims = newClaims
+
+    # ---------------- Scoring legs
+
+    def best_leg(self, drone, cells):
+        """The best leg for the drone over `cells`, as {score, corner, start, end, seen}; None if there is nothing to see."""
+        if not cells:
+            return None
         here = drone.position
-        nearest = sorted(open_cells, key=lambda c: (steps_between(here, c), c[1], c[0]))[:self.CANDIDATES]
-        best, bestScore = None, -1.0
+        travel = self.SCORE == "travel"
+        nearest = sorted(cells, key=lambda c: (steps_between(here, c), c[1], c[0]))[:self.CANDIDATES]
+        best = None
         for start in nearest + [here]:
+            trip, corner = steps_between(here, start), None
+            seenOnTrip = set()
+            if travel and trip:
+                options = []
+                for c in {(start[0], here[1]), (here[0], start[1])}:
+                    options.append((len(seen := self.seen_along([here, c, start], cells)), c, seen))
+                _, corner, seenOnTrip = max(options, key=lambda o: (o[0], o[1]))
             for ux, uy in NEIGHBOURS:
                 x, y = start
-                seen, k, last, legLength = set(), 0, 0, 0
+                seen, k, last = set(), 0, 0
                 while self.grid.in_bounds(x, y):
-                    gain = {(xx, yy) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)} & open_cells - seen
+                    gain = {(xx, yy) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)} & cells - seen - seenOnTrip
                     if gain:
                         seen |= gain
                         last = k
@@ -251,16 +430,31 @@ class Inflate(BasePlanner):
                         break
                     k += 1
                     x, y = x + ux, y + uy
-                if not seen:
+                if not seen and not seenOnTrip:
                     continue
-                end = (start[0] + ux * last, start[1] + uy * last)
-                score = len(seen) / (last + 1)  # the artifact scores a leg without its transit
-                if score > bestScore:
-                    bestScore, best = score, (start, end, seen)
-        start, end, seen = best
-        for cell in seen:
-            self.claims[cell] = drone.index
-        return [start, end]
+                if travel:
+                    score = (len(seen) + len(seenOnTrip)) / (trip + last + 1)
+                elif seen:
+                    score = len(seen) / (last + 1)  # the artifact scores a leg without its trip
+                else:
+                    continue
+                if best is None or score > best["score"]:
+                    best = {"score": score, "corner": corner, "start": start,
+                            "end": (start[0] + ux * last, start[1] + uy * last), "seen": seen | seenOnTrip}
+        return best
+
+    def seen_along(self, points, cells):
+        """Cells of `cells` the drone sees flying straight from point to point."""
+        seen = set()
+        x, y = points[0]
+        for tx, ty in points[1:]:
+            while True:
+                seen |= {(xx, yy) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)} & cells
+                if (x, y) == (tx, ty):
+                    break
+                x += (tx > x) - (tx < x)
+                y += (ty > y) - (ty < y)
+        return seen
 
 
 class Boustrophedon(BasePlanner):
