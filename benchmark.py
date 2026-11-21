@@ -1,9 +1,9 @@
 """Runs every algorithm on the same random maps and compares its answer with the best path on each map.
 
-    .venv/bin/python3 benchmark.py                    # 20 maps of each kind, every algorithm
+    .venv/bin/python3 benchmark.py                    # 10 maps of each kind, every algorithm
     .venv/bin/python3 benchmark.py 50 --algs bous     # 50 maps of each kind, one algorithm
-    .venv/bin/python3 benchmark.py 20 --kinds dense   # only kinds whose name contains "dense"
-    .venv/bin/python3 benchmark.py 20 --turn 2 --cap 20   # 2 extra ticks per 90 degree turn, no real clearance cap
+    .venv/bin/python3 benchmark.py 10 --kinds dense   # only kinds whose name contains "dense"
+    .venv/bin/python3 benchmark.py 10 --turn 2 --cap 20   # 2 extra ticks per 90 degree turn, no real clearance cap
 
 An algorithm is scored by ticks until it declares its path (lower is better).
 Its path is then compared with the best path on the true map, found by
@@ -107,7 +107,7 @@ def summary(results):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("count", type=int, nargs="?", default=20, help="maps of each kind (seeds 0 .. count-1)")
+    parser.add_argument("count", type=int, nargs="?", default=10, help="maps of each kind (seeds 0 .. count-1)")
     parser.add_argument("--algs", nargs="+", choices=list(ALGS), default=list(ALGS))
     parser.add_argument("--kinds", nargs="+", default=[], help="only kinds whose name contains one of these")
     parser.add_argument("--turn", type=int, default=0, help="extra ticks per 90 degree turn (0, 1 or 2)")

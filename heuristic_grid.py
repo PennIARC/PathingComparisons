@@ -1,6 +1,6 @@
 """Benchmarks every combination of Inflate's SETTINGS (plus the lawnmower for reference) on the same maps.
 
-    .venv/bin/python3 heuristic_grid.py              # 20 maps per density, 4 worker processes
+    .venv/bin/python3 heuristic_grid.py              # 10 maps per density, 4 worker processes
     .venv/bin/python3 heuristic_grid.py 10 --workers 2
 
 Prints one row per configuration and density, fastest first, with the same
@@ -30,7 +30,7 @@ def label(alg, settings):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("count", type=int, nargs="?", default=20, help="maps per density (seeds 0 .. count-1)")
+    parser.add_argument("count", type=int, nargs="?", default=10, help="maps per density (seeds 0 .. count-1)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--turn", type=int, default=0, help="extra ticks per 90 degree turn")
     parser.add_argument("--fixed", nargs="*", default=[], metavar="NAME=VALUE",
