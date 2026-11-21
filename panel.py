@@ -14,6 +14,8 @@ ROW_H = 24       # height of one row of controls
 GAP = 6          # space between rows and between widgets in a row
 INDENT = 12      # extra left margin per level of nesting
 HEADER_COLOR = (150, 160, 190)
+NOTE_COLOR = (120, 126, 140)      # what a setting does
+OPTION_NOTE_COLOR = (170, 176, 190)  # what the selected option does
 
 
 def _label(value):
@@ -106,11 +108,9 @@ class Stepper(Widget):
 
 
 def Choice(label, options, current, choose):
-    """A stepper that moves through `options`; `current()` gives the selected one and `choose(option)` sets it."""
+    """A stepper that moves through `options`, wrapping round at either end; `current()` gives the selected one and `choose(option)` sets it."""
     def step(delta):
-        i = options.index(current()) + delta
-        if 0 <= i < len(options):
-            choose(options[i])
+        choose(options[(options.index(current()) + delta) % len(options)])
     return Stepper(label, step, "<", ">")
 
 
@@ -150,15 +150,18 @@ class Slider(Widget):
 
 
 class Text(Widget):
-    """Lines of text, wrapped to the panel width. `lines()` returns a list of strings."""
+    """Lines of text, wrapped to the panel width. `lines()` returns a list of strings (or one string)."""
 
-    def __init__(self, lines):
-        self.lines = lines
+    small = False  # notes use the panel's smaller font
+
+    def __init__(self, lines, color=TEXT_COLOR):
+        self.lines, self.color = lines, color
 
     def layout(self, x, y, width):
         self._wrapped = []
         font = self.font
-        for line in self.lines():
+        lines = self.lines()
+        for line in [lines] if isinstance(lines, str) else lines:
             words, current = line.split(" "), ""
             for word in words:
                 test = f"{current} {word}".strip()
@@ -173,8 +176,21 @@ class Text(Widget):
         return height
 
     def draw(self, surface, font, mouse):
+        font = self.font
         for i, line in enumerate(self._wrapped):
-            drawText(surface, TEXT_COLOR, font, self.rect.x, self.rect.y + i * (font.get_height() + 2), line)
+            drawText(surface, self.color, font, self.rect.x, self.rect.y + i * (font.get_height() + 2), line)
+
+
+class Note(Text):
+    """A short description under a control, in the smaller font."""
+
+    small = True
+
+    def __init__(self, lines, color=NOTE_COLOR):
+        super().__init__(lines if callable(lines) else (lambda: lines), color)
+
+    def layout(self, x, y, width):
+        return super().layout(x, y - GAP + 2, width) - GAP + 2  # sits close under the control it describes
 
 
 class Section(Widget):
@@ -221,26 +237,35 @@ class Section(Widget):
 class Panel:
     """The whole panel: a list of top-level Sections drawn down a column at `rect`."""
 
-    def __init__(self, rect, sections, font):
-        self.rect, self.sections, self.font = pygame.Rect(rect), sections, font
+    def __init__(self, rect, sections, font, small_font):
+        self.rect, self.sections, self.font, self.small_font = pygame.Rect(rect), sections, font, small_font
         self.dragging = None  # the Slider being dragged, if any
+        self.scroll = 0       # px the content is scrolled up by
+        self.height = 0       # px of content at the last draw
         self._give_fonts(sections)
 
     def _give_fonts(self, widgets):
         for widget in widgets:
             if isinstance(widget, Text):
-                widget.font = self.font
+                widget.font = self.small_font if widget.small else self.font
             for attr in ("children", "widgets"):
                 self._give_fonts(getattr(widget, attr, ()))
 
     def draw(self, surface, mouse):
         pygame.draw.rect(surface, (22, 25, 30), self.rect)
         pygame.draw.line(surface, BUTTON_COLOR, self.rect.topleft, self.rect.bottomleft)
-        y = self.rect.y + GAP * 2
+        self.scroll = max(0, min(self.scroll, self.height - self.rect.height))
+        top = self.rect.y + GAP * 2 - self.scroll
+        y = top
         for section in self.sections:
             if section.visible():
                 y += section.layout(self.rect.x + GAP * 2, y, self.rect.width - GAP * 4) + GAP
                 section.draw(surface, self.font, mouse)
+        self.height = y - top + GAP * 2
+
+    def wheel(self, dy):
+        """Scrolls the panel when its content is taller than the window; dy > 0 scrolls up."""
+        self.scroll -= dy * ROW_H
 
     def mouse_down(self, pos):
         """Handles a click; returns what the clicked widget returned (a Slider starts a drag)."""

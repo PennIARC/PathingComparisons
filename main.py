@@ -32,6 +32,10 @@ MAX_MINE_RATE = 0.1        # right-hand end of the mine slider
 MINE_RATE_STEP = 0.0025    # the slider moves in steps of this size (0.25%)
 TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's - / + buttons step through
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
+ALG_HELP = {  # what each algorithm does, shown under the algorithm picker
+    "inflate": "Tries ever wider paths and scans only the strip around the one it is testing.",
+    "bous": "Sweeps the whole field in 3-cell lanes and stops as soon as the widest path is proven.",
+}
 HOLD_DELAY = 0.2           # seconds an arrow key or the Step / Back button must be held before it starts repeating
 TRAIL_SUPERSAMPLE = 2      # trails and drones are drawn this many times larger, then shrunk, to smooth their edges
 TRAIL_WIDTH = 1.5          # trail thickness, in scaled-down px
@@ -290,37 +294,47 @@ def main():
         if CLEARANCE_CAPS[0] <= cap <= CLEARANCE_CAPS[1]:
             stopped(sim.set_max_clearance)(cap)
 
-    def heuristic(name, title, show=str):
-        """A Choice over one of Inflate's SETTINGS."""
-        return panel.Choice(lambda: f"{title}: {show(getattr(sim.planner, name))}",
-                            list(Inflate.SETTINGS[name]), lambda: getattr(sim.planner, name),
-                            lambda value: stopped(sim.set_alg_setting)(name, value))
+    def described(control, what, option=None):
+        """A control with its notes underneath: what the setting does, then what the selected option does."""
+        widgets = [control, panel.Note(what)]
+        if option:
+            widgets.append(panel.Note(option, panel.OPTION_NOTE_COLOR))
+        return widgets
+
+    def inflate_setting(name):
+        """A described Choice over one of Inflate's SETTINGS."""
+        title, what, options = Inflate.SETTING_HELP[name]
+        choice = panel.Choice(lambda: f"{title}: {options[getattr(sim.planner, name)][0]}", list(Inflate.SETTINGS[name]),
+                              lambda: getattr(sim.planner, name), lambda value: stopped(sim.set_alg_setting)(name, value))
+        return described(choice, what, lambda: options[getattr(sim.planner, name)][1])
 
     controls = panel.Panel((screen_width - PANEL_W, 0, PANEL_W, screen_height), [
         panel.Section("Status", [panel.Text(lambda: status_lines(sim))]),
         panel.Section("Playback", [
             panel.Row(panel.Button(lambda: "Pause" if ui["playing"] else "Play", toggle_play),
                       panel.Button("Reset", stopped(sim.reset))),
-            panel.Row(panel.Button("Back", lambda: sim.step_back), panel.Button("Step", lambda: sim.step)),
+            *described(panel.Row(panel.Button("Back", lambda: sim.step_back), panel.Button("Step", lambda: sim.step)),
+                       "Back and Step move one tick. Hold either to keep going. Reset puts the drones back on the same map."),
         ]),
         panel.Section("Map", [
-            panel.Button("Randomize", stopped(sim.randomize)),
-            panel.Slider(lambda: f"mines {sim.mineRate * 100:.2f}%", sim.mineRate, 0.0, MAX_MINE_RATE, MINE_RATE_STEP,
-                         stopped(sim.set_mine_rate)),
+            *described(panel.Button("Randomize", stopped(sim.randomize)), "A new mine layout at the same density."),
+            *described(panel.Slider(lambda: f"mines {sim.mineRate * 100:.2f}%", sim.mineRate, 0.0, MAX_MINE_RATE,
+                                    MINE_RATE_STEP, stopped(sim.set_mine_rate)),
+                       "Share of cells holding a mine, placed uniformly at random. The 3 rows at each end stay clear."),
         ]),
         panel.Section("Algorithm", [
-            panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(sim.set_alg)),
-            panel.Stepper(lambda: f"turn penalty {sim.turnPenalty}", step_turn),
-            panel.Stepper(lambda: f"clearance cap {sim.maxClearance}", step_cap),
-            panel.Section("Inflate heuristics", [
-                heuristic("SCORE", "score"),
-                heuristic("SHARE", "sharing"),
-                heuristic("HOLD_PATH", "hold path", lambda v: "on" if v else "off"),
-            ], visible=lambda: sim.alg == "inflate"),
+            *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(sim.set_alg)),
+                       "Which search flies the drones.", lambda: ALG_HELP[sim.alg]),
+            *described(panel.Stepper(lambda: f"turn penalty {sim.turnPenalty}", step_turn),
+                       "Extra ticks a drone sits still for each 90-degree turn. A U-turn costs double."),
+            *described(panel.Stepper(lambda: f"clearance cap {sim.maxClearance}", step_cap),
+                       "The widest clearance either algorithm aims for. A wider real path gets reported at this width."),
+            panel.Section("Inflate heuristics", [widget for name in Inflate.SETTINGS for widget in inflate_setting(name)],
+                          visible=lambda: sim.alg == "inflate"),
         ]),
         panel.Section("Keys", [panel.Text(lambda: ["space: play / pause", "left / right: step back / forward (hold to repeat)",
                                                    "esc: quit"])], open=False),
-    ], font_small)
+    ], font_small, fonts["regular11"])
 
     pygame.mouse.set_visible(False)
     step_timer = 0.0
@@ -361,6 +375,8 @@ def main():
                     held_action = result
                     held_action()
                     hold_time, step_timer = 0.0, 0.0
+            if event.type == pygame.MOUSEWHEEL:
+                controls.wheel(event.y)
             if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                 controls.mouse_up()
                 held_action = None

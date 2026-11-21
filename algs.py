@@ -244,6 +244,32 @@ class Inflate(BasePlanner):
         "HOLD_PATH": (False, True),
         "SIDE_WEIGHT": (None, 0.0, 0.25, 0.5),
     }
+    # For the visualizer: setting -> (title, what it does, {option: (shown as, what that option does)})
+    SETTING_HELP = {
+        "SCORE": ("score", "How a drone ranks the legs it could fly next.", {
+            "artifact": ("artifact", "New cells per tick of the leg itself. The trip there costs nothing."),
+            "travel": ("travel", "New cells per tick, counting the trip there and the cells seen on the way."),
+        }),
+        "SHARE": ("sharing", "How the four drones split the band.", {
+            "greedy": ("greedy", "An idle drone takes its best leg. Lower-numbered drones pick first."),
+            "global": ("global", "Idle drones bid, and the best drone-and-leg pair goes out first."),
+            "finish": ("finish", "Like global, then all four swap jobs if that brings the last finish forward."),
+            "slabs": ("slabs", "Each drone owns a fixed quarter of the rows for the whole run."),
+            "zones": ("zones", "The band is cut into four equal stretches along the path, re-cut when the path moves."),
+            "blocks": ("blocks", "Drones claim 15-row blocks one at a time, starting from the start end."),
+            "halves": ("halves", "Each side of the path is cut in two along its length, one drone per piece."),
+        }),
+        "HOLD_PATH": ("hold path", "Whether a new mine that misses the path still triggers a fresh A* search.", {
+            False: ("off", "Search again on every new mine."),
+            True: ("on", "Keep the path until a mine lands in its band or the level changes."),
+        }),
+        "SIDE_WEIGHT": ("side weight", "Drones 0 and 1 favour the left side of the path, drones 2 and 3 the right.", {
+            None: ("off", "No preference. Either side counts the same."),
+            0.0: ("0", "A drone ignores the other side until its own side runs out."),
+            0.25: ("0.25", "Cells on the other side count a quarter as much."),
+            0.5: ("0.5", "Cells on the other side count half as much."),
+        }),
+    }
 
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)
