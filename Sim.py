@@ -4,27 +4,22 @@ import random
 import numpy as np
 
 from Drones import NUM_DRONES, spawn_drones
-from Grid import GRID_HEIGHT, GRID_WIDTH, NEIGHBOURS, Grid
+from Grid import GRID_HEIGHT, GRID_WIDTH, Grid
 import clearance
 from algs import ALGS
 
 MINE_RATE = 0.0225   # fraction of the real map's cells that are mines (135 on the 40 x 150 field, as in GridTesting)
-MINE_ROUNDS = 1      # mines are placed in this many rounds; from the second round on they favour existing ones
-CLUSTER_WEIGHT = 1.0 # in those later rounds a cell next to a mine is this many times as likely (1 = no clustering)
 CLEAR_ROWS = 3       # rows at each end of the field kept free of mines (GridTesting's safe buffer)
 MAX_CLEARANCE = 5    # default cap on the clearance the algorithms aim for (the artifact's maxClear)
 
 
 class Simulation:
-    def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, clusterWeight=CLUSTER_WEIGHT,
-                 mineRounds=MINE_ROUNDS, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
+    def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
                  turnPenalty=0, maxClearance=MAX_CLEARANCE):
         self.numDrones = numDrones
         self.alg = alg  # key into algs.ALGS
         self.turnPenalty = turnPenalty    # extra ticks a drone spends per 90 degree turn (a U-turn costs two)
         self.maxClearance = maxClearance  # widest clearance the algorithms aim for
-        self.clusterWeight = clusterWeight
-        self.mineRounds = mineRounds
         self.size = (width or GRID_WIDTH, height or GRID_HEIGHT)
         self.fixedMines = mines  # explicit list of (x, y) mine cells; None means place them at random
         self.keepHistory = keepHistory  # snapshot every tick so step_back() works; costs a few ms per tick
@@ -32,7 +27,7 @@ class Simulation:
         # Every combination of mine settings starts on the same seed, so going back to a combination
         # brings back the map it had. randomize() picks a new seed for the current combination only.
         self.defaultSeed = random.randrange(1_000_000) if seed is None else seed
-        self.seeds = {}  # (mine count, cluster weight, rounds) -> seed, for combinations that were randomized
+        self.seeds = {}  # mine count -> seed, for counts that were randomized
         self.seed = self.defaultSeed
         self.version = 0  # goes up whenever anything changes, so the visualizer knows when to redraw
         self.reset()
@@ -84,7 +79,7 @@ class Simulation:
         return {"width": width, "path": path}
 
     def _settings_key(self):
-        return self.mine_count(), round(self.clusterWeight, 3), self.mineRounds
+        return self.mine_count()
 
     def randomize(self):
         """New random mine layout for the current mine settings, and drones back to their starting cells."""
@@ -109,59 +104,21 @@ class Simulation:
         self._settings_changed()
         return True
 
-    def set_cluster_weight(self, weight):
-        """Changes how strongly mines clump together, and resets on the layout those settings last had. False if unchanged."""
-        weight = max(1.0, weight)
-        if weight == self.clusterWeight:
-            return False
-        self.clusterWeight = weight
-        self._settings_changed()
-        return True
-
-    def set_mine_rounds(self, rounds):
-        """Changes how many rounds the mines are placed in, and resets on the layout those settings last had. False if unchanged."""
-        rounds = max(1, int(round(rounds)))
-        if rounds == self.mineRounds:
-            return False
-        self.mineRounds = rounds
-        self._settings_changed()
-        return True
-
     def mine_count(self, rate=None):
         rate = self.mineRate if rate is None else rate
         return round(rate * self.world.width * self.world.height)
 
     def place_mines(self):
-        """Places the mines in `mineRounds` rounds.
-
-        The first round is uniformly random. In each later round a free cell
-        directly left, right, above or below an existing mine is
-        `clusterWeight` times as likely to be picked as any other, so
-        mines tend to form clusters. More rounds let clusters grow further.
-        """
+        """Places the mines uniformly at random, outside the clear rows at each end and the drones' start cells."""
         if self.fixedMines is not None:
             for x, y in self.fixedMines:
                 self.world.set_cell(x, y, isMine=True)
             return
-        # Seeded, so the same settings and seed always give the same layout
-        rng = random.Random(self.seed)
+        rng = random.Random(self.seed)  # seeded, so the same settings and seed always give the same layout
         spawnCells = {d.position for d in self.drones}
         free = [(x, y) for y in range(CLEAR_ROWS, self.world.height - CLEAR_ROWS) for x in range(self.world.width)
                 if (x, y) not in spawnCells]
-        total = min(self.mine_count(), len(free))
-        mines = set()
-        for turn in range(self.mineRounds):
-            count = total // self.mineRounds + (1 if turn < total % self.mineRounds else 0)
-            candidates = [c for c in free if c not in mines]
-
-            def weight(cell):
-                nextToMine = any((cell[0] + dx, cell[1] + dy) in mines for dx, dy in NEIGHBOURS)
-                return self.clusterWeight if nextToMine else 1
-
-            # Weighted pick without repeats: give each cell a random score that favours heavier cells, keep the top ones
-            scored = sorted(candidates, key=lambda cell: rng.random() ** (1 / weight(cell)), reverse=True)
-            mines.update(scored[:count])
-        for x, y in mines:
+        for x, y in rng.sample(free, min(self.mine_count(), len(free))):
             self.world.set_cell(x, y, isMine=True)
 
     def record_visits(self):

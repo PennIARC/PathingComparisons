@@ -23,13 +23,10 @@ PADDING = 20            # px (in scaled-down space) kept clear around each grid
 TITLE_H = 16            # px above each grid for its title
 BAR_H = 64              # px at the bottom for the two rows of controls
 TILE_GAP = 1            # px between cells, which is what makes the grid visible
-STEPS_PER_SECOND = 40   # auto-step speed while playing
+STEPS_PER_SECOND = 80   # auto-step speed while playing
 BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cells
 MAX_MINE_RATE = 0.1        # right-hand end of the mine slider
 MINE_RATE_STEP = 0.0025    # the slider moves in steps of this size (0.25%)
-MAX_CLUSTER_WEIGHT = 20.0  # right-hand end of the clustering slider; its left-hand end is 1x (no clustering)
-CLUSTER_WEIGHT_STEP = 0.5
-MAX_MINE_ROUNDS = 12   # right-hand end of the rounds slider; its left-hand end is 1 round
 TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's - / + buttons step through
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
 HOLD_DELAY = 0.2           # seconds an arrow key or the Step / Back button must be held before it starts repeating
@@ -266,14 +263,11 @@ def main():
     parser = argparse.ArgumentParser(description="Path planning visualizer")
     parser.add_argument("--seed", type=int, help="mine layout every slider setting starts on (default 0)")
     parser.add_argument("--mines", type=float, help="share of cells that are mines, e.g. 0.2")
-    parser.add_argument("--clustering", type=float, help="clustering multiplier, e.g. 10")
-    parser.add_argument("--rounds", type=int, help="mine placement rounds, e.g. 8")
     parser.add_argument("--alg", choices=list(ALGS), help="search algorithm to start with (default inflate)")
     parser.add_argument("--turn", type=int, choices=TURN_PENALTIES, help="extra ticks per 90 degree turn (default 0)")
     parser.add_argument("--cap", type=int, help="widest clearance the algorithms aim for (default 5)")
     args = parser.parse_args()
-    options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "clusterWeight": args.clustering,
-               "mineRounds": args.rounds, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap}
+    options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
     tile_size, positions = layout_grids((screen_width, screen_height), sim.world.width, sim.world.height, len(VIEWS))
     drone_layer_scale = tile_size * SCALE_DOWN_FACTOR * TRAIL_SUPERSAMPLE
@@ -281,7 +275,7 @@ def main():
     trail_layer = drone_layer.copy()
 
     # ---------------- Bottom bar, two rows. Top: Play, Back, Step, Reset, Randomize, algorithm, the turn penalty and
-    # clearance cap steppers, then the tick counter. Bottom: the three mine sliders.
+    # clearance cap steppers, then the tick counter. Bottom: the mine density slider.
     button_h, gap = 22, 6
     widths = [44, 44, 44, 46, 74, 96]
     slider_w, status_w = 56, 60
@@ -302,10 +296,6 @@ def main():
     slider_specs = [
         (sim.mineRate, 0.0, MAX_MINE_RATE, MINE_RATE_STEP, sim.set_mine_rate,
          lambda: f"mines {sim.mineRate * 100:.2f}%", 84),
-        (sim.clusterWeight, 1.0, MAX_CLUSTER_WEIGHT, CLUSTER_WEIGHT_STEP, sim.set_cluster_weight,
-         lambda: f"clustering {sim.clusterWeight:.1f}x", 106),
-        (sim.mineRounds, 1, MAX_MINE_ROUNDS, 1, sim.set_mine_rounds,
-         lambda: f"rounds {sim.mineRounds}", 64),
     ]
     row1_y = screen_height - BAR_H + 4
     row2_y = row1_y + button_h + 8

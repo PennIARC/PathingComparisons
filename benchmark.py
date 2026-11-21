@@ -28,11 +28,10 @@ from Sim import MAX_CLEARANCE, Simulation
 
 TICK_LIMIT = 20000  # a run still going after this many ticks counts as stuck
 
-# name -> (share of cells that are mines, clustering multiplier, placement rounds)
+# name -> share of cells that are mines (placed uniformly at random)
 MAP_KINDS = {
-    "GridTesting (2.25%)": (0.0225, 1, 1),
-    "dense (5%)": (0.05, 1, 1),
-    "clustered (5%)": (0.05, 6, 4),
+    "GridTesting (2.25%)": 0.0225,
+    "dense (5%)": 0.05,
 }
 
 
@@ -53,8 +52,8 @@ def check_path(sim, result):
     return problems
 
 
-def run_one(alg, rate, weight, rounds, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE):
-    sim = Simulation(alg=alg, mineRate=rate, clusterWeight=weight, mineRounds=rounds, seed=seed,
+def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE):
+    sim = Simulation(alg=alg, mineRate=rate, seed=seed,
                      turnPenalty=turnPenalty, maxClearance=maxClearance)
     problems = []
     started = time.perf_counter()
@@ -116,11 +115,11 @@ if __name__ == "__main__":
     parser.add_argument("--cap", type=int, default=MAX_CLEARANCE, help="widest clearance the algorithms aim for")
     args = parser.parse_args()
     allClean = True
-    for name, (rate, weight, rounds) in MAP_KINDS.items():
+    for name, rate in MAP_KINDS.items():
         if args.kinds and not any(k in name for k in args.kinds):
             continue
         for alg in args.algs:
-            results = [run_one(alg, rate, weight, rounds, seed, args.turn, args.cap) for seed in range(args.count)]
+            results = [run_one(alg, rate, seed, args.turn, args.cap) for seed in range(args.count)]
             for r in results:
                 if r["problems"]:
                     print(f"  PROBLEM {alg} '{name}' seed {r['seed']}: " + "; ".join(r["problems"][:3]))
