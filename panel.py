@@ -13,6 +13,7 @@ from text import drawText
 ROW_H = 30       # height of one row of controls
 GAP = 6          # space between rows and between widgets in a row
 INDENT = 12      # extra left margin per level of nesting
+SETTING_GAP = 10  # extra space above each setting (a control and its notes), about half a line of the panel font
 HEADER_COLOR = (150, 160, 190)
 NOTE_COLOR = (120, 126, 140)      # what a setting does
 OPTION_NOTE_COLOR = (170, 176, 190)  # what the selected option does
@@ -264,38 +265,48 @@ class Note(Text):
 
 
 class Section(Widget):
-    """A header that folds and unfolds its children. `visible()` can hide the whole section."""
+    """A header that folds and unfolds its children. `visible()` can hide the whole section.
+
+    With no title it is just a group: no header, no indent, always open (used to show controls only in some modes).
+    """
 
     def __init__(self, title, children, open=True, visible=None):
         self.title, self.children, self.open, self.visible = title, children, open, visible or (lambda: True)
 
     def layout(self, x, y, width, depth=0):
-        self.header = pygame.Rect(x, y, width, ROW_H)
-        height = ROW_H + GAP
+        titled = self.title is not None
+        self.header = pygame.Rect(x, y, width, ROW_H if titled else 0)
+        indent = INDENT if titled else 0
+        height = ROW_H + GAP if titled else 0
         self.shown = []
         if self.open:
             for child in self.children:
+                if isinstance(child, Section) and not child.visible():
+                    continue
+                if self.shown and not isinstance(child, Note):
+                    height += SETTING_GAP
                 if isinstance(child, Section):
-                    if not child.visible():
-                        continue
-                    h = child.layout(x + INDENT, y + height, width - INDENT, depth + 1)
+                    h = child.layout(x + indent, y + height, width - indent, depth + 1)
                 else:
-                    h = child.layout(x + INDENT, y + height, width - INDENT)
+                    h = child.layout(x + indent, y + height, width - indent)
                 self.shown.append(child)
                 height += h + GAP
+        if not titled and height:
+            height -= GAP  # the parent adds its own gap after this group
         self.rect = pygame.Rect(x, y, width, height)
         return height
 
     def draw(self, surface, font, mouse):
-        arrow = "v" if self.open else ">"
-        color = TEXT_COLOR if self.header.collidepoint(mouse) else HEADER_COLOR
-        drawText(surface, color, font, self.header.x, self.header.centery - font.get_height() / 2, f"{arrow}  {self.title}")
-        pygame.draw.line(surface, BUTTON_COLOR, (self.header.x, self.header.bottom - 2), (self.header.right, self.header.bottom - 2))
+        if self.title is not None:
+            arrow = "v" if self.open else ">"
+            color = TEXT_COLOR if self.header.collidepoint(mouse) else HEADER_COLOR
+            drawText(surface, color, font, self.header.x, self.header.centery - font.get_height() / 2, f"{arrow}  {self.title}")
+            pygame.draw.line(surface, BUTTON_COLOR, (self.header.x, self.header.bottom - 2), (self.header.right, self.header.bottom - 2))
         for child in self.shown:
             child.draw(surface, font, mouse)
 
     def press(self, pos):
-        if self.header.collidepoint(pos):
+        if self.title is not None and self.header.collidepoint(pos):
             self.open = not self.open
             return None
         for child in self.shown:

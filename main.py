@@ -8,7 +8,7 @@ import time
 import pygame
 
 import panel
-from Sim import Simulation
+from Sim import MAP_KINDS, Simulation
 import clearance
 from algs import ALGS, Inflate
 from palette import (BACKGROUND_COLOR, CURSOR_COLOR, DONE_PATH_COLOR, FPS_COLOR, MINE_COLOR, OPTIMAL_COLOR, PATH_COLOR, SEEN_COLOR,
@@ -31,6 +31,15 @@ BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cell
 CLAIM_OPACITY = 0.55       # Legs grid: how strongly a drone's colour tints the cells its current leg will see
 MAX_MINE_RATE = 0.1        # right-hand end of the mine slider
 MINE_RATE_STEP = 0.0025    # the slider moves in steps of this size (0.25%)
+GAP_WIDTHS = (2, 10)       # lines map slider ranges (low, high)
+H_LINES = (1, 10)
+V_LINES = (0, 40)
+V_LENGTHS = (5, 20)        # 5 is the lowest median that keeps the shortest line at 3
+MAP_HELP = {  # what each map kind does, shown under the map picker
+    "uniform": "A fixed number of mines, each on a random cell.",
+    "ramp": "Each cell is a mine by chance, and the chance changes steadily from the bottom row to the top.",
+    "lines": "Walls across the whole field, each with one gap in its middle third, plus short vertical walls.",
+}
 TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's tabs offer
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
 ALG_HELP = {  # what each algorithm does, shown under the algorithm picker
@@ -337,11 +346,13 @@ def main():
     parser = argparse.ArgumentParser(description="Path planning visualizer")
     parser.add_argument("--seed", type=int, help="mine layout every slider setting starts on (default 0)")
     parser.add_argument("--mines", type=float, help="share of cells that are mines, e.g. 0.2")
+    parser.add_argument("--map", choices=MAP_KINDS, help="how mines are placed (default uniform)")
     parser.add_argument("--alg", choices=list(ALGS), help="search algorithm to start with (default inflate)")
     parser.add_argument("--turn", type=int, choices=TURN_PENALTIES, help="extra ticks per 90 degree turn (default 0)")
     parser.add_argument("--cap", type=int, help="widest clearance the algorithms aim for (default 5)")
     args = parser.parse_args()
-    options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap}
+    options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap,
+               "mapKind": args.map}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
     grid_area = (screen_width - PANEL_W, screen_height)
     layout = {}
@@ -380,6 +391,11 @@ def main():
             widgets.append(panel.Note(option, panel.OPTION_NOTE_COLOR))
         return widgets
 
+    def map_slider(name, label, low, high, step, what):
+        """A described Slider over one of the Simulation's mapParams."""
+        return described(panel.Slider(lambda: label(sim.mapParams[name]), sim.mapParams[name], low, high, step,
+                                      lambda value: stopped(sim.set_map_param)(name, value)), what)
+
     def inflate_setting(name):
         """A described Choice over one of Inflate's SETTINGS."""
         title, what, options = Inflate.SETTING_HELP[name]
@@ -398,10 +414,30 @@ def main():
                        "Back and Step move one tick. Hold either to keep going. Reset puts the drones back on the same map."),
         ], open=False),
         panel.Section("Map", [
-            *described(panel.Button("Randomize", stopped(sim.randomize)), "A new mine layout at the same density."),
-            *described(panel.Slider(lambda: f"mines {sim.mineRate * 100:.2f}%", sim.mineRate, 0.0, MAX_MINE_RATE,
-                                    MINE_RATE_STEP, stopped(sim.set_mine_rate)),
-                       "Share of cells holding a mine, placed uniformly at random. The 3 rows at each end stay clear."),
+            *described(panel.Button("Randomize", stopped(sim.randomize)), "A new mine layout with the same settings."),
+            *described(panel.Choice(lambda: f"map: {sim.mapKind}", list(MAP_KINDS), lambda: sim.mapKind, stopped(sim.set_map_kind)),
+                       "How the mines are placed. The 3 rows at each end always stay clear.", lambda: MAP_HELP[sim.mapKind]),
+            panel.Section(None, [
+                *described(panel.Slider(lambda: f"mines {sim.mineRate * 100:.2f}%", sim.mineRate, 0.0, MAX_MINE_RATE,
+                                        MINE_RATE_STEP, stopped(sim.set_mine_rate)),
+                           "Share of cells holding a mine."),
+            ], visible=lambda: sim.mapKind == "uniform"),
+            panel.Section(None, [
+                *map_slider("rampBottom", lambda v: f"bottom {v * 100:.2f}%", 0.0, MAX_MINE_RATE, MINE_RATE_STEP,
+                            "Mine rate on the bottom row, where the drones start."),
+                *map_slider("rampTop", lambda v: f"top {v * 100:.2f}%", 0.0, MAX_MINE_RATE, MINE_RATE_STEP,
+                            "Mine rate on the top row. Rows in between blend linearly."),
+            ], visible=lambda: sim.mapKind == "ramp"),
+            panel.Section(None, [
+                *map_slider("gapWidth", lambda v: f"gap {max(1, v - 1)}-{v + 1} wide", *GAP_WIDTHS, 1,
+                            "Median width of the gap in each horizontal line. Each gap is within 1 of it."),
+                *map_slider("hLines", lambda v: f"{max(0, v - 1)}-{v + 1} across", *H_LINES, 1,
+                            "Median number of horizontal lines. The real count is within 1 of it."),
+                *map_slider("vLines", lambda v: f"{v} upright", *V_LINES, 1,
+                            "How many vertical lines get scattered over the field."),
+                *map_slider("vLength", lambda v: f"length {v - 2}-{v + 3}", *V_LENGTHS, 1,
+                            "Median length of a vertical line. Lengths run from 2 below it to 3 above."),
+            ], visible=lambda: sim.mapKind == "lines"),
         ], open=False),
         panel.Section("Algorithm", [
             *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(sim.set_alg)),

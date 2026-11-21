@@ -11,12 +11,25 @@ from algs import ALGS
 MINE_RATE = 0.0225   # fraction of the real map's cells that are mines (135 on the 40 x 150 field, as in GridTesting)
 CLEAR_ROWS = 3       # rows at each end of the field kept free of mines (GridTesting's safe buffer)
 MAX_CLEARANCE = 5    # default cap on the clearance the algorithms aim for (the artifact's maxClear)
+MAP_KINDS = ("uniform", "ramp", "lines")  # how mines are placed; see place_mines
+MAP_PARAMS = {        # defaults for the ramp and lines maps
+    "rampBottom": 0.02,  # ramp: mine rate on the bottom row (where the drones start)
+    "rampTop": 0.03,     # ramp: mine rate on the top row; rows in between interpolate linearly
+    "gapWidth": 2,       # lines: median gap in each horizontal line; actual gaps are this +- 1
+    "hLines": 4,         # lines: median number of horizontal lines; actual count is this +- 1
+    "vLines": 12,        # lines: number of vertical lines
+    "vLength": 7,        # lines: median vertical line length; actual lengths run from this - 2 to this + 3
+}
+LINE_SPACING = 4     # lines: fewest rows between two horizontal lines, so a gap is always reachable from the next one
+PLACE_TRIES = 200    # lines: attempts to fit each line before giving up on it
 
 
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
-                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None):
+                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None):
         self.numDrones = numDrones
+        self.mapKind = mapKind  # one of MAP_KINDS
+        self.mapParams = {**MAP_PARAMS, **(mapParams or {})}
         self.alg = alg  # key into algs.ALGS
         self.turnPenalty = turnPenalty    # extra ticks a drone spends per 90 degree turn (a U-turn costs two)
         self.maxClearance = maxClearance  # widest clearance the algorithms aim for
@@ -88,7 +101,20 @@ class Simulation:
         return {"width": width, "path": path}
 
     def _settings_key(self):
-        return self.mine_count()
+        if self.mapKind == "uniform":
+            return "uniform", self.mine_count()
+        names = ("rampBottom", "rampTop") if self.mapKind == "ramp" else ("gapWidth", "hLines", "vLines", "vLength")
+        return (self.mapKind, *(self.mapParams[name] for name in names))
+
+    def set_map_kind(self, kind):
+        """Switches how mines are placed, and resets on the layout those settings last had."""
+        self.mapKind = kind
+        self._settings_changed()
+
+    def set_map_param(self, name, value):
+        """Changes one of MAP_PARAMS, and resets on the layout those settings last had."""
+        self.mapParams[name] = value
+        self._settings_changed()
 
     def randomize(self):
         """New random mine layout for the current mine settings, and drones back to their starting cells."""
@@ -118,17 +144,62 @@ class Simulation:
         return round(rate * self.world.width * self.world.height)
 
     def place_mines(self):
-        """Places the mines uniformly at random, outside the clear rows at each end and the drones' start cells."""
+        """Places the mines for the current map kind, outside the clear rows at each end.
+
+        uniform: a fixed number of mines at random cells.
+        ramp: each cell is a mine with a chance that goes linearly from rampBottom on the bottom row to rampTop on the top row.
+        lines: full-width horizontal lines, each with a gap somewhere in the middle third, plus short vertical lines.
+        """
         if self.fixedMines is not None:
-            for x, y in self.fixedMines:
-                self.world.set_cell(x, y, isMine=True)
-            return
-        rng = random.Random(self.seed)  # seeded, so the same settings and seed always give the same layout
+            mines = self.fixedMines
+        else:
+            rng = random.Random(self.seed)  # seeded, so the same settings and seed always give the same layout
+            mines = {"uniform": self._uniform_mines, "ramp": self._ramp_mines, "lines": self._line_mines}[self.mapKind](rng)
+        for x, y in mines:
+            self.world.set_cell(x, y, isMine=True)
+
+    def _uniform_mines(self, rng):
         spawnCells = {d.position for d in self.drones}
         free = [(x, y) for y in range(CLEAR_ROWS, self.world.height - CLEAR_ROWS) for x in range(self.world.width)
                 if (x, y) not in spawnCells]
-        for x, y in rng.sample(free, min(self.mine_count(), len(free))):
-            self.world.set_cell(x, y, isMine=True)
+        return rng.sample(free, min(self.mine_count(), len(free)))
+
+    def _ramp_mines(self, rng):
+        width, height = self.world.width, self.world.height
+        bottom, top = self.mapParams["rampBottom"], self.mapParams["rampTop"]
+        mines = []
+        for y in range(CLEAR_ROWS, height - CLEAR_ROWS):
+            rate = bottom + (top - bottom) * (height - 1 - y) / (height - 1)  # y = height - 1 is the bottom row
+            mines += [(x, y) for x in range(width) if rng.random() < rate]
+        return mines
+
+    def _line_mines(self, rng):
+        width, height = self.world.width, self.world.height
+        p = self.mapParams
+        mines = set()
+        rows = []
+        count = rng.randint(max(0, p["hLines"] - 1), p["hLines"] + 1)
+        for _ in range(count * PLACE_TRIES):
+            if len(rows) == count:
+                break
+            y = rng.randrange(CLEAR_ROWS, height - CLEAR_ROWS)
+            if all(abs(y - row) >= LINE_SPACING for row in rows):
+                rows.append(y)
+        middle = (width // 3, 2 * width // 3)  # columns a gap may use: [left, right)
+        for y in rows:
+            gap = min(rng.randint(max(1, p["gapWidth"] - 1), p["gapWidth"] + 1), middle[1] - middle[0])
+            left = rng.randint(middle[0], middle[1] - gap)
+            mines |= {(x, y) for x in range(width) if not left <= x < left + gap}
+        # Vertical lines stay off the rows next to a horizontal line, so every gap stays open and reachable.
+        blocked = set(range(CLEAR_ROWS)) | set(range(height - CLEAR_ROWS, height)) | {r + d for r in rows for d in (-1, 0, 1)}
+        for _ in range(p["vLines"]):
+            length = rng.randint(max(3, p["vLength"] - 2), p["vLength"] + 3)
+            for _ in range(PLACE_TRIES):
+                x, top = rng.randrange(width), rng.randrange(height - length + 1)
+                if not blocked & set(range(top, top + length)):
+                    mines |= {(x, y) for y in range(top, top + length)}
+                    break
+        return mines
 
     def record_visits(self):
         """Notes on the live map which drones have flown over each cell."""
