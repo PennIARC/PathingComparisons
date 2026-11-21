@@ -6,11 +6,12 @@ import time
 
 import pygame
 
+import panel
 from Sim import Simulation
 import clearance
-from algs import ALGS
-from palette import (BACKGROUND_COLOR, BUTTON_COLOR, BUTTON_HOVER_COLOR, CURSOR_COLOR, DONE_PATH_COLOR, FPS_COLOR, MINE_COLOR,
-                     OPTIMAL_COLOR, PATH_COLOR, SEEN_COLOR, SLIDER_HANDLE_COLOR, TEXT_COLOR, UNSEEN_COLOR)
+from algs import ALGS, Inflate
+from palette import (BACKGROUND_COLOR, CURSOR_COLOR, DONE_PATH_COLOR, FPS_COLOR, MINE_COLOR, OPTIMAL_COLOR, PATH_COLOR, SEEN_COLOR,
+                     TEXT_COLOR, UNSEEN_COLOR)
 from text import drawText
 from fontDict import fonts
 
@@ -21,7 +22,8 @@ TITLE_BAR_H = 28        # px the window's own title bar takes on macOS, counted 
 SCALE_DOWN_FACTOR = 1   # draw at full resolution: the 40 x 150 field needs every pixel
 PADDING = 20            # px (in scaled-down space) kept clear around each grid
 TITLE_H = 16            # px above each grid for its title
-BAR_H = 64              # px at the bottom for the two rows of controls
+BAR_H = 20              # px kept clear below the grids
+PANEL_W = 280           # width of the control panel on the right
 TILE_GAP = 1            # px between cells, which is what makes the grid visible
 STEPS_PER_SECOND = 80   # auto-step speed while playing
 BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cells
@@ -153,67 +155,20 @@ def draw_drones(surface, layer, trail_layer, sim, tile_size, position):
     surface.blit(pygame.transform.smoothscale(layer, size), area)
 
 
-def result_text(sim):
-    """One line comparing the algorithm's answer (or current aim) with the best path on the true map."""
+def status_lines(sim):
+    """The panel's status: tick, and the algorithm's answer (or current aim) against the best path on the true map."""
     best = sim.optimal
     bestLength = len(best["path"]) - 1 if best["path"] else "-"
     planner = sim.planner
+    lines = [f"{sim.alg}, tick {sim.tick}" + ("  (done)" if sim.finished() else "")]
     if sim.finished():
         result = planner.result
         length = len(result["path"]) - 1 if result["path"] else "-"
-        return (f"{sim.alg} done in {sim.tick} ticks: clearance {result['width']} (best {best['width']}), "
-                f"length {length} (best {bestLength})")
-    aim = f"aiming at clearance {planner.pathWidth}" if planner.path else "sweeping"
-    return f"{sim.alg} running, {aim} | best: clearance {best['width']}, length {bestLength}"
-
-
-class Button:
-    def __init__(self, rect, label):
-        self.rect = pygame.Rect(rect)
-        self.label = label
-
-    def hit(self, pos):
-        return self.rect.collidepoint(pos)
-
-    def draw(self, surface, font, mouse_pos):
-        pygame.draw.rect(surface, BUTTON_HOVER_COLOR if self.hit(mouse_pos) else BUTTON_COLOR, self.rect, 0, 3)
-        pygame.draw.rect(surface, BUTTON_HOVER_COLOR, self.rect, 1, 3)
-        drawText(surface, TEXT_COLOR, font, self.rect.centerx, self.rect.centery - font.get_height() / 2, self.label, justify="center")
-
-
-class Slider:
-    """Horizontal slider. `value` runs from min_value at the left end to max_value at the right, in multiples of step.
-
-    `apply(value)` is called while dragging and returns True if the value changed something;
-    `label()` gives the text shown to the right of the slider.
-    """
-
-    def __init__(self, rect, value, min_value, max_value, step, apply, label):
-        self.rect = pygame.Rect(rect)
-        self.value = value
-        self.min_value = min_value
-        self.max_value = max_value
-        self.step = step
-        self.apply = apply
-        self.label = label
-        self.dragging = False
-
-    def hit(self, pos):
-        return self.rect.inflate(8, 8).collidepoint(pos)
-
-    def drag_to(self, x):
-        """Moves the handle to pixel x. Returns the new value."""
-        fraction = max(0.0, min(1.0, (x - self.rect.left) / self.rect.width))
-        span = self.max_value - self.min_value
-        self.value = self.min_value + round(fraction * span / self.step) * self.step
-        return self.value
-
-    def draw(self, surface):
-        track_y = self.rect.centery
-        handle_x = self.rect.left + self.rect.width * (self.value - self.min_value) / (self.max_value - self.min_value)
-        pygame.draw.line(surface, BUTTON_HOVER_COLOR, (self.rect.left, track_y), (self.rect.right, track_y), 2)
-        pygame.draw.line(surface, TEXT_COLOR, (self.rect.left, track_y), (handle_x, track_y), 2)
-        pygame.draw.circle(surface, SLIDER_HANDLE_COLOR, (handle_x, track_y), 4)
+        lines.append(f"answer: clearance {result['width']}, length {length}")
+    else:
+        lines.append(f"aiming at clearance {planner.pathWidth}" if planner.path else "sweeping")
+    lines.append(f"best: clearance {best['width']}, length {bestLength}")
+    return lines
 
 
 def free_screen_rect():
@@ -269,64 +224,67 @@ def main():
     args = parser.parse_args()
     options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
-    tile_size, positions = layout_grids((screen_width, screen_height), sim.world.width, sim.world.height, len(VIEWS))
+    grid_area = (screen_width - PANEL_W, screen_height)
+    tile_size, positions = layout_grids(grid_area, sim.world.width, sim.world.height, len(VIEWS))
     drone_layer_scale = tile_size * SCALE_DOWN_FACTOR * TRAIL_SUPERSAMPLE
     drone_layer = pygame.Surface((sim.world.width * drone_layer_scale, sim.world.height * drone_layer_scale)).convert()
     trail_layer = drone_layer.copy()
 
-    # ---------------- Bottom bar, two rows. Top: Play, Back, Step, Reset, Randomize, algorithm, the turn penalty and
-    # clearance cap steppers, then the tick counter. Bottom: the mine density slider.
-    button_h, gap = 22, 6
-    widths = [44, 44, 44, 46, 74, 96]
-    slider_w, status_w = 56, 60
+    ui = {"playing": False}
+
+    def toggle_play():
+        ui["playing"] = not ui["playing"] and not sim.finished()
+
+    def stopped(change):
+        """Wraps a settings change: it resets the sim, so playback stops."""
+        def run(*args):
+            change(*args)
+            ui["playing"] = False
+        return run
 
     def step_turn(delta):
         i = TURN_PENALTIES.index(sim.turnPenalty) + delta
         if 0 <= i < len(TURN_PENALTIES):
-            sim.set_turn_penalty(TURN_PENALTIES[i])
+            stopped(sim.set_turn_penalty)(TURN_PENALTIES[i])
 
     def step_cap(delta):
         cap = sim.maxClearance + delta
         if CLEARANCE_CAPS[0] <= cap <= CLEARANCE_CAPS[1]:
-            sim.set_max_clearance(cap)
+            stopped(sim.set_max_clearance)(cap)
 
-    # (label text, what to call with -1 / +1, label width)
-    stepper_specs = [(lambda: f"turn penalty {sim.turnPenalty}", step_turn, 94), (lambda: f"cap {sim.maxClearance}", step_cap, 46)]
-    # (start value, left end, right end, step, what to call while dragging, label text, label width)
-    slider_specs = [
-        (sim.mineRate, 0.0, MAX_MINE_RATE, MINE_RATE_STEP, sim.set_mine_rate,
-         lambda: f"mines {sim.mineRate * 100:.2f}%", 84),
-    ]
-    row1_y = screen_height - BAR_H + 4
-    row2_y = row1_y + button_h + 8
+    def heuristic(name, title, show=str):
+        """A Choice over one of Inflate's SETTINGS."""
+        return panel.Choice(lambda: f"{title}: {show(getattr(sim.planner, name))}",
+                            list(Inflate.SETTINGS[name]), lambda: getattr(sim.planner, name),
+                            lambda value: stopped(sim.set_alg_setting)(name, value))
 
-    row1_w = sum(widths) + gap * len(widths) + sum(2 * button_h + 12 + label_w + gap for _, _, label_w in stepper_specs) + status_w
-    x = (screen_width - row1_w) // 2
-    buttons = []
-    for label, w in zip(["Play", "Back", "Step", "Reset", "Randomize", ""], widths):
-        buttons.append(Button((x, row1_y, w, button_h), label))
-        x += w + gap
-    play_button, back_button, step_button, reset_button, randomize_button, alg_button = buttons
-    steppers = []  # (minus button, plus button, label function, x of the label, apply)
-    for label, apply, label_w in stepper_specs:
-        minus = Button((x + 6, row1_y, button_h, button_h), "-")
-        plus = Button((minus.rect.right + 6 + label_w, row1_y, button_h, button_h), "+")
-        steppers.append((minus, plus, label, minus.rect.right + 6, apply))
-        x = plus.rect.right + gap
-    status_x = x + 6
-    text_y = row1_y + (button_h - font_small.get_height()) / 2
-
-    row2_w = sum(slider_w + gap + 10 + spec[-1] for spec in slider_specs)
-    x = (screen_width - row2_w) // 2
-    sliders = []  # (slider, x of its label)
-    for value, low, high, step, apply, label, label_w in slider_specs:
-        slider = Slider((x + 6, row2_y, slider_w, button_h), value, low, high, step, apply, label)
-        sliders.append((slider, slider.rect.right + gap + 2))
-        x = slider.rect.right + gap + 4 + label_w
-    slider_text_y = row2_y + (button_h - font_small.get_height()) / 2
+    controls = panel.Panel((screen_width - PANEL_W, 0, PANEL_W, screen_height), [
+        panel.Section("Status", [panel.Text(lambda: status_lines(sim))]),
+        panel.Section("Playback", [
+            panel.Row(panel.Button(lambda: "Pause" if ui["playing"] else "Play", toggle_play),
+                      panel.Button("Reset", stopped(sim.reset))),
+            panel.Row(panel.Button("Back", lambda: sim.step_back), panel.Button("Step", lambda: sim.step)),
+        ]),
+        panel.Section("Map", [
+            panel.Button("Randomize", stopped(sim.randomize)),
+            panel.Slider(lambda: f"mines {sim.mineRate * 100:.2f}%", sim.mineRate, 0.0, MAX_MINE_RATE, MINE_RATE_STEP,
+                         stopped(sim.set_mine_rate)),
+        ]),
+        panel.Section("Algorithm", [
+            panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(sim.set_alg)),
+            panel.Stepper(lambda: f"turn penalty {sim.turnPenalty}", step_turn),
+            panel.Stepper(lambda: f"clearance cap {sim.maxClearance}", step_cap),
+            panel.Section("Inflate heuristics", [
+                heuristic("SCORE", "score"),
+                heuristic("SHARE", "sharing"),
+                heuristic("HOLD_PATH", "hold path", lambda v: "on" if v else "off"),
+            ], visible=lambda: sim.alg == "inflate"),
+        ]),
+        panel.Section("Keys", [panel.Text(lambda: ["space: play / pause", "left / right: step back / forward (hold to repeat)",
+                                                   "esc: quit"])], open=False),
+    ], font_small)
 
     pygame.mouse.set_visible(False)
-    playing = False
     step_timer = 0.0
     held_action = None  # sim.step or sim.step_back while its key or button is held down
     hold_time = 0.0     # how long it has been held
@@ -349,64 +307,37 @@ def main():
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 if event.key == pygame.K_SPACE:  # play / pause
-                    playing = not playing and not sim.finished()
+                    toggle_play()
                     step_timer = 0.0
                 elif event.key in (pygame.K_RIGHT, pygame.K_LEFT):  # step forward / back; hold to repeat
-                    playing = False
+                    ui["playing"] = False
                     held_action = sim.step_back if event.key == pygame.K_LEFT else sim.step
                     held_action()
                     hold_time, step_timer = 0.0, 0.0
             if event.type == pygame.KEYUP and event.key in (pygame.K_RIGHT, pygame.K_LEFT):
                 held_action = None
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if play_button.hit((mx, my)):
-                    playing = not playing and not sim.finished()
-                    step_timer = 0.0
-                elif step_button.hit((mx, my)) or back_button.hit((mx, my)):
-                    playing = False
-                    held_action = sim.step if step_button.hit((mx, my)) else sim.step_back
+                result = controls.mouse_down((event.pos[0] / SCALE_DOWN_FACTOR, event.pos[1] / SCALE_DOWN_FACTOR))
+                if callable(result):  # Step or Back: take one step now, repeat while held
+                    ui["playing"] = False
+                    held_action = result
                     held_action()
                     hold_time, step_timer = 0.0, 0.0
-                elif reset_button.hit((mx, my)):
-                    sim.reset()
-                    playing = False
-                elif randomize_button.hit((mx, my)):
-                    sim.randomize()
-                    playing = False
-                elif any(m.hit((mx, my)) or p.hit((mx, my)) for m, p, _, _, _ in steppers):
-                    for minus, plus, _, _, apply in steppers:
-                        if minus.hit((mx, my)) or plus.hit((mx, my)):
-                            apply(-1 if minus.hit((mx, my)) else 1)
-                    playing = False
-                elif alg_button.hit((mx, my)):  # next algorithm, same map
-                    names = list(ALGS)
-                    sim.set_alg(names[(names.index(sim.alg) + 1) % len(names)])
-                    playing = False
-                else:
-                    for slider, _ in sliders:
-                        slider.dragging = slider.hit((mx, my))
             if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-                for slider, _ in sliders:
-                    slider.dragging = False
+                controls.mouse_up()
                 held_action = None
-
-        # Dragging a slider changes the mines, which puts the drones back at the start
-        for slider, _ in sliders:
-            if slider.dragging and slider.apply(slider.drag_to(mx)):
-                playing = False
+        controls.mouse_move((mx, my))
 
         # ---------------- Simulation: auto-step while playing, or repeat a step once it has been held long enough
         if held_action:
             hold_time += dt
-        if playing or (held_action and hold_time >= HOLD_DELAY):
+        if ui["playing"] or (held_action and hold_time >= HOLD_DELAY):
             step_timer += dt
             while step_timer >= 1 / STEPS_PER_SECOND:
                 step_timer -= 1 / STEPS_PER_SECOND
                 (held_action or sim.step)()
             if sim.finished():
-                playing = False
-        play_button.label = "Pause" if playing else "Play"
-        alg_button.label = f"alg: {sim.alg}"
+                ui["playing"] = False
 
         # ---------------- Grids: redraw and rescale only when the sim changed
         version = (sim.version, sim.world.version, sim.liveMap.version)
@@ -418,19 +349,9 @@ def main():
 
         # ---------------- UI overlay (redrawn every frame)
         screenUI.fill((0, 0, 0, 0))
-        for button in buttons:
-            button.draw(screenUI, font_small, (mx, my))
-        for minus, plus, label, label_x, _ in steppers:
-            minus.draw(screenUI, font_small, (mx, my))
-            plus.draw(screenUI, font_small, (mx, my))
-            drawText(screenUI, TEXT_COLOR, font_small, label_x, text_y, label())
-        for slider, label_x in sliders:
-            slider.draw(screenUI)
-            drawText(screenUI, TEXT_COLOR, font_small, label_x, slider_text_y, slider.label())
-        drawText(screenUI, TEXT_COLOR, font_small, status_x, text_y, f"tick {sim.tick}" + ("  done" if sim.finished() else ""))
-        drawText(screenUI, TEXT_COLOR, font_small, PADDING, 4, result_text(sim))
-        drawText(screenUI, FPS_COLOR, font_regular, 5, screen_height - 30 / (SCALE_DOWN_FACTOR ** (1 / 1.8)),
-                 str(round(clock.get_fps())), BACKGROUND_COLOR, 1, antiAliasing=False)
+        controls.draw(screenUI, (mx, my))
+        drawText(screenUI, FPS_COLOR, font_regular, 5, screen_height - 24, str(round(clock.get_fps())), BACKGROUND_COLOR, 1,
+                 antiAliasing=False)
         pygame.draw.circle(screenUI, BACKGROUND_COLOR, (mx + 1, my + 1), 2, 1)
         pygame.draw.circle(screenUI, CURSOR_COLOR, (mx, my), 2, 1)
 
