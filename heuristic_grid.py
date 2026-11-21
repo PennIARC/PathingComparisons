@@ -25,7 +25,7 @@ def label(alg, settings):
         return alg
     s = dict(settings)
     side = "off" if s.get("SIDE_WEIGHT") is None else f"w={s['SIDE_WEIGHT']}"
-    return f"inflate {s['SCORE']:8} {s['SHARE']:7} hold={'on ' if s['HOLD_PATH'] else 'off'} side={side:6}"
+    return f"inflate {s['SCORE']:8} {s['SHARE']:7} hold={'on ' if s['HOLD_PATH'] else 'off'} side={side:6} by={s['SIDE_MODE']}"
 
 
 if __name__ == "__main__":
@@ -41,7 +41,9 @@ if __name__ == "__main__":
         name, values = item.split("=")
         options[name] = [v for v in options[name] if str(v) in values.split(",")]
     configs = [("bous", {})] + [("inflate", dict(zip(options, values))) for values in itertools.product(*options.values())
-                                if not (dict(zip(options, values))["SHARE"] == "halves" and dict(zip(options, values))["SIDE_WEIGHT"] is None)]
+                                if not (dict(zip(options, values))["SIDE_WEIGHT"] is None
+                                        and (dict(zip(options, values))["SHARE"] == "halves"
+                                             or dict(zip(options, values))["SIDE_MODE"] != options["SIDE_MODE"][0]))]
     jobs = [(alg, settings, kind, seed, args.turn) for alg, settings in configs for kind in MAP_KINDS for seed in range(args.count)]
     results = {}
     with multiprocessing.Pool(args.workers, initializer=os.nice, initargs=(10,)) as pool:

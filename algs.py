@@ -223,10 +223,11 @@ class Inflate(BasePlanner):
                          drones on that side, the one nearer the start takes the near stretch
     HOLD_PATH  keep the current path while its level is unchanged and no mine lies in its band,
                instead of re-running A* on every new mine.
-    SIDE_WEIGHT  None: off. Otherwise drones 0 and 1 belong to the left side of the path and 2 and 3 to
-               the right (a cell's side is taken against the path cell nearest it, facing along the
-               path), and cells on the other side count only this much in a leg's value. A drone with
+    SIDE_WEIGHT  None: off. Otherwise drones 0 and 1 belong to the left side and 2 and 3 to the right,
+               and cells on the other side count only this much in a leg's value. A drone with
                nothing left on its own side helps anywhere at full weight.
+    SIDE_MODE  what the sides are: "path" takes a cell's side against the path cell nearest it,
+               facing along the path; "map" splits the field at its middle column.
     """
 
     CANDIDATES = 14    # artifact default `candidates`
@@ -238,11 +239,13 @@ class Inflate(BasePlanner):
     SHARE = "greedy"
     HOLD_PATH = False
     SIDE_WEIGHT = None
+    SIDE_MODE = "path"
     SETTINGS = {
         "SCORE": ("artifact", "travel"),
         "SHARE": ("greedy", "global", "finish", "slabs", "zones", "blocks", "halves"),
         "HOLD_PATH": (False, True),
-        "SIDE_WEIGHT": (None, 0.0, 0.25, 0.5),
+        "SIDE_WEIGHT": (None, 0.0, 0.05, 0.1, 0.2, 0.25, 0.5),
+        "SIDE_MODE": ("path", "map"),
     }
     # For the visualizer: setting -> (title, what it does, {option: (shown as, what that option does)})
     SETTING_HELP = {
@@ -266,8 +269,15 @@ class Inflate(BasePlanner):
         "SIDE_WEIGHT": ("side weight", "Drones 0 and 1 favour the left side of the path, drones 2 and 3 the right.", {
             None: ("off", "No preference. Either side counts the same."),
             0.0: ("0", "A drone ignores the other side until its own side runs out."),
+            0.05: ("0.05", "Cells on the other side count a twentieth as much."),
+            0.1: ("0.1", "Cells on the other side count a tenth as much."),
+            0.2: ("0.2", "Cells on the other side count a fifth as much."),
             0.25: ("0.25", "Cells on the other side count a quarter as much."),
             0.5: ("0.5", "Cells on the other side count half as much."),
+        }),
+        "SIDE_MODE": ("sides by", "What left and right mean for side weight and halves.", {
+            "path": ("path", "Left or right of the path, facing the way it heads at the nearest path cell."),
+            "map": ("map", "The left or right half of the field, split at the middle column."),
         }),
     }
 
@@ -413,7 +423,7 @@ class Inflate(BasePlanner):
             mine = self.block_cells(drone, open_)
         elif self.SHARE == "halves":
             side = self.drone_side(drone)
-            mine = {c for c in open_ if self.halfOf.get(c) == drone.index} or {c for c in open_ if self.sideOf.get(c) == side}
+            mine = {c for c in open_ if self.halfOf.get(c) == drone.index} or {c for c in open_ if self.side_of(c) == side}
         else:
             return open_
         return mine or open_
@@ -439,6 +449,12 @@ class Inflate(BasePlanner):
             self.sideOf[cell] = (cross > 0) - (cross < 0)
             self.progress[cell] = i
 
+    def side_of(self, cell):
+        """-1 left, 1 right, 0 on the line: against the path's local heading, or the field's middle column (SIDE_MODE)."""
+        if self.SIDE_MODE == "map":
+            return -1 if cell[0] < self.grid.width // 2 else 1
+        return self.sideOf.get(cell, 0)
+
     def drone_side(self, drone):
         return -1 if drone.index < len(self.drones) // 2 else 1
 
@@ -447,7 +463,7 @@ class Inflate(BasePlanner):
         self.halfOf = {}
         for side in (-1, 1):
             pair = [d for d in self.drones if self.drone_side(d) == side]
-            cells = sorted((c for c in self.need if self.sideOf.get(c) in (side, 0)), key=lambda c: (self.progress.get(c, 0), c))
+            cells = sorted((c for c in self.need if self.side_of(c) in (side, 0)), key=lambda c: (self.progress.get(c, 0), c))
             if not cells or not pair:
                 continue
 
@@ -545,7 +561,7 @@ class Inflate(BasePlanner):
         weight = {}  # cell -> its worth in a leg's value; cells not listed are worth 1
         if self.SIDE_WEIGHT is not None:
             side = self.drone_side(drone)
-            other = {c for c in cells if self.sideOf.get(c) == -side}
+            other = {c for c in cells if self.side_of(c) == -side}
             if len(other) < len(cells):  # something left on its own side: the other side is discounted
                 weight = dict.fromkeys(other, self.SIDE_WEIGHT)
         pool = [c for c in cells if c not in weight] or list(cells)  # start legs from own-side cells when there are any

@@ -10,7 +10,7 @@ import pygame
 from palette import BUTTON_COLOR, BUTTON_HOVER_COLOR, SLIDER_HANDLE_COLOR, TEXT_COLOR
 from text import drawText
 
-ROW_H = 24       # height of one row of controls
+ROW_H = 30       # height of one row of controls
 GAP = 6          # space between rows and between widgets in a row
 INDENT = 12      # extra left margin per level of nesting
 HEADER_COLOR = (150, 160, 190)
@@ -117,7 +117,7 @@ def Choice(label, options, current, choose):
 class Slider(Widget):
     """A slider with its label to the right. `apply(value)` runs while dragging."""
 
-    LABEL_W = 92
+    LABEL_W = 120
 
     def __init__(self, label, value, low, high, step, apply):
         self.label, self.value, self.low, self.high, self.step, self.apply = label, value, low, high, step, apply

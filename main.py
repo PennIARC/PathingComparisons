@@ -23,7 +23,7 @@ SCALE_DOWN_FACTOR = 1   # draw at full resolution: the 40 x 150 field needs ever
 PADDING = 20            # px (in scaled-down space) kept clear around each grid
 TITLE_H = 16            # px above each grid for its title
 BAR_H = 20              # px kept clear below the grids
-PANEL_W = 280           # width of the control panel on the right
+PANEL_W = 380           # width of the control panel on the right
 TILE_GAP = 1            # px between cells, which is what makes the grid visible
 STEPS_PER_SECOND = 80   # auto-step speed while playing
 BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cells
@@ -247,7 +247,8 @@ def main():
     screen2_scaled = pygame.Surface(screen.get_size()).convert()  # full-size copy, rebuilt only when the sim changes
     screenUI = pygame.Surface((screen_width, screen_height)).convert_alpha()
     font_regular = fonts["regular18"]
-    font_small = fonts["regular13"]
+    font_small = fonts["regular13"]  # grid titles
+    font_panel = fonts["regular16"]
 
     # Optional starting map, e.g. to replay one that benchmark.py flagged
     parser = argparse.ArgumentParser(description="Path planning visualizer")
@@ -334,7 +335,7 @@ def main():
         ]),
         panel.Section("Keys", [panel.Text(lambda: ["space: play / pause", "left / right: step back / forward (hold to repeat)",
                                                    "esc: quit"])], open=False),
-    ], font_small, fonts["regular11"])
+    ], font_panel, fonts["regular14"])
 
     pygame.mouse.set_visible(False)
     step_timer = 0.0
