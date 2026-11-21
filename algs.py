@@ -100,12 +100,16 @@ class BasePlanner:
 
     # ---------------- Moving
 
+    def parked(self, drone):
+        """True if the drone has no work left to fly. Planners override this with their own bookkeeping."""
+        return not drone.route
+
     def reached(self, drone, point):
-        """True if the drone is at `point`, or next to it while a parked drone (one with no route) sits on it."""
+        """True if the drone is at `point`, or next to it while a parked drone sits on it."""
         if drone.position == point:
             return True
         return steps_between(drone.position, point) == 1 and any(
-            d.position == point and not d.route for d in self.drones if d is not drone)
+            d.position == point and self.parked(d) for d in self.drones if d is not drone)
 
     def step_towards(self, drone, goal):
         """Sets the drone's route to one cardinal step that closes in on `goal`, going round other drones if it can."""
@@ -122,19 +126,24 @@ class BasePlanner:
         options.sort(reverse=True)  # close the bigger gap first
         occupied = {d.position for d in self.drones if d is not drone}
         free = [cell for _, cell in options if cell not in occupied]
-        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER:
-            # Stuck behind drones: take the first step of the shortest way round all of them
-            around = self.step_around(drone.position, goal, occupied)
+        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER + drone.index:  # staggered, so two stuck drones don't move together
+            # Stuck behind drones: take the first step of the shortest way round all of them, preferring the right-hand
+            # side, so two drones meeting head-on swerve opposite ways (y grows downwards, so right of (mx, my) is (-my, mx))
+            mx, my = options[0][1][0] - x, options[0][1][1] - y
+            sides = ((-my, mx), (mx, my), (my, -mx), (-mx, -my))  # right, ahead, left, back
+            around = self.step_around(drone.position, goal, occupied, sides)
             if around:
                 free = [around]
-            else:  # boxed in: keep right, so two drones meeting head-on pass on opposite sides
-                mx, my = options[0][1][0] - x, options[0][1][1] - y
-                sides = ((-my, mx), (my, -mx), (-mx, -my))  # right, left, back (y grows downwards)
-                free = [(x + sx, y + sy) for sx, sy in sides if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
+            else:  # boxed in: keep right
+                free = [(x + sx, y + sy) for sx, sy in (sides[0], sides[2], sides[3])
+                        if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
         drone.route = [free[0] if free else options[0][1]]
 
-    def step_around(self, start, goal, occupied):
-        """First step of the shortest cardinal route from start to goal that avoids `occupied` cells; None if there is none."""
+    def step_around(self, start, goal, occupied, order=NEIGHBOURS):
+        """First step of the shortest cardinal route from start to goal that avoids `occupied` cells; None if there is none.
+
+        `order` is the order neighbours are tried in, which decides between equally short routes.
+        """
         if goal in occupied:
             return None
         cameFrom = {start: None}
@@ -145,7 +154,7 @@ class BasePlanner:
                 while cameFrom[cell] != start:
                     cell = cameFrom[cell]
                 return cell
-            for dx, dy in NEIGHBOURS:
+            for dx, dy in order:
                 nxt = (cell[0] + dx, cell[1] + dy)
                 if nxt not in cameFrom and nxt not in occupied and self.grid.in_bounds(*nxt):
                     cameFrom[nxt] = cell
@@ -210,8 +219,14 @@ class Inflate(BasePlanner):
                "zones"   the band is cut into four equal stretches along the path, re-cut when the path changes
                "blocks"  BLOCK_ROWS-row blocks handed out from the start end, one per drone at a time
                In the last three a drone with nothing left in its share helps anywhere.
+               "halves"  each side of the path (see SIDE_WEIGHT) is cut in two along the path; of the two
+                         drones on that side, the one nearer the start takes the near stretch
     HOLD_PATH  keep the current path while its level is unchanged and no mine lies in its band,
                instead of re-running A* on every new mine.
+    SIDE_WEIGHT  None: off. Otherwise drones 0 and 1 belong to the left side of the path and 2 and 3 to
+               the right (a cell's side is taken against the path cell nearest it, facing along the
+               path), and cells on the other side count only this much in a leg's value. A drone with
+               nothing left on its own side helps anywhere at full weight.
     """
 
     CANDIDATES = 14    # artifact default `candidates`
@@ -222,10 +237,12 @@ class Inflate(BasePlanner):
     SCORE = "artifact"
     SHARE = "greedy"
     HOLD_PATH = False
+    SIDE_WEIGHT = None
     SETTINGS = {
         "SCORE": ("artifact", "travel"),
-        "SHARE": ("greedy", "global", "finish", "slabs", "zones", "blocks"),
+        "SHARE": ("greedy", "global", "finish", "slabs", "zones", "blocks", "halves"),
         "HOLD_PATH": (False, True),
+        "SIDE_WEIGHT": (None, 0.0, 0.25, 0.5),
     }
 
     def __init__(self, grid, drones, mines):
@@ -242,11 +259,17 @@ class Inflate(BasePlanner):
         self.droneZone = {}   # "zones": drone index -> zone
         self.droneBlock = {}  # "blocks": drone index -> block it is sweeping
         self.trips = {}       # drone index -> cells of its latest trip to a leg, oldest first (for the visualizer)
+        self.sideOf = {}      # band cell -> -1 left of the path, 1 right of it, 0 on it
+        self.progress = {}    # band cell -> index of the path cell nearest it
+        self.halfOf = {}      # "halves": band cell -> drone index
 
     def assign(self):
         self.decide()
         if not self.done:
             self.move_drones()
+
+    def parked(self, drone):
+        return not self.legs.get(drone.index)
 
     # ---------------- Levels and the path
 
@@ -271,8 +294,12 @@ class Inflate(BasePlanner):
             self.Lexp = k  # the band is already all seen and clear
         # Drones keep flying their legs, as in the artifact; one whose claimed cells all drop out picks a new leg
         self.claims = {cell: i for cell, i in self.claims.items() if cell in self.need}
-        if self.SHARE == "zones" and (self.path != oldPath or not self.zoneOf):
-            self.split_zones()
+        if self.path != oldPath or not self.sideOf:
+            self.map_band()
+            if self.SHARE == "zones":
+                self.split_zones()
+            if self.SHARE == "halves":
+                self.split_halves()
 
     def plan(self, tick=0):
         if self.done:
@@ -358,9 +385,51 @@ class Inflate(BasePlanner):
             mine = {c for c in open_ if self.zoneOf.get(c) == zone}
         elif self.SHARE == "blocks":
             mine = self.block_cells(drone, open_)
+        elif self.SHARE == "halves":
+            side = self.drone_side(drone)
+            mine = {c for c in open_ if self.halfOf.get(c) == drone.index} or {c for c in open_ if self.sideOf.get(c) == side}
         else:
             return open_
         return mine or open_
+
+    def map_band(self):
+        """For every band cell, the nearest path cell and which side of the path it is on."""
+        h = self.k - 1
+        nearest = {}  # cell -> (distance, path index)
+        for i, (x, y) in enumerate(self.path):
+            for yy in range(y - h, y + h + 1):
+                reach = h - abs(yy - y)
+                for xx in range(x - reach, x + reach + 1):
+                    d = abs(xx - x) + abs(yy - y)
+                    if (xx, yy) not in nearest or d < nearest[(xx, yy)][0]:
+                        nearest[(xx, yy)] = (d, i)
+        last = len(self.path) - 1
+        self.sideOf, self.progress = {}, {}
+        for cell, (_, i) in nearest.items():
+            ax, ay = self.path[max(0, i - 1)]
+            bx, by = self.path[min(last, i + 1)]
+            px, py = self.path[i]
+            cross = (bx - ax) * (cell[1] - py) - (by - ay) * (cell[0] - px)  # > 0: right of the way the path heads (y grows down)
+            self.sideOf[cell] = (cross > 0) - (cross < 0)
+            self.progress[cell] = i
+
+    def drone_side(self, drone):
+        return -1 if drone.index < len(self.drones) // 2 else 1
+
+    def split_halves(self):
+        """"halves": each side's band cells cut at the middle of the path; the pair's drone nearer the start takes the near part."""
+        self.halfOf = {}
+        for side in (-1, 1):
+            pair = [d for d in self.drones if self.drone_side(d) == side]
+            cells = sorted((c for c in self.need if self.sideOf.get(c) in (side, 0)), key=lambda c: (self.progress.get(c, 0), c))
+            if not cells or not pair:
+                continue
+
+            def along(drone):
+                return min(range(len(self.path)), key=lambda i: steps_between(self.path[i], drone.position))
+            pair.sort(key=lambda d: (along(d), d.index))
+            for i, cell in enumerate(cells):
+                self.halfOf.setdefault(cell, pair[min(len(pair) - 1, i * len(pair) // len(cells))].index)
 
     def split_zones(self):
         """Cuts the band into one stretch per drone along the path, equal in unseen cells, and matches drones to them in order."""
@@ -447,7 +516,17 @@ class Inflate(BasePlanner):
             return None
         here = drone.position
         travel = self.SCORE == "travel"
-        nearest = sorted(cells, key=lambda c: (steps_between(here, c), c[1], c[0]))[:self.CANDIDATES]
+        weight = {}  # cell -> its worth in a leg's value; cells not listed are worth 1
+        if self.SIDE_WEIGHT is not None:
+            side = self.drone_side(drone)
+            other = {c for c in cells if self.sideOf.get(c) == -side}
+            if len(other) < len(cells):  # something left on its own side: the other side is discounted
+                weight = dict.fromkeys(other, self.SIDE_WEIGHT)
+        pool = [c for c in cells if c not in weight] or list(cells)  # start legs from own-side cells when there are any
+        nearest = sorted(pool, key=lambda c: (steps_between(here, c), c[1], c[0]))[:self.CANDIDATES]
+
+        def value(found):
+            return sum(weight.get(c, 1) for c in found)
         best = None
         for start in nearest + [here]:
             trip, corner = steps_between(here, start), None
@@ -472,10 +551,12 @@ class Inflate(BasePlanner):
                 if not seen and not seenOnTrip:
                     continue
                 if travel:
-                    score = (len(seen) + len(seenOnTrip)) / (trip + last + 1)
+                    score = (value(seen) + value(seenOnTrip)) / (trip + last + 1)
                 elif seen:
-                    score = len(seen) / (last + 1)  # the artifact scores a leg without its trip
+                    score = value(seen) / (last + 1)  # the artifact scores a leg without its trip
                 else:
+                    continue
+                if score <= 0:
                     continue
                 if best is None or score > best["score"]:
                     best = {"score": score, "corner": corner, "start": start,
@@ -508,6 +589,9 @@ class Boustrophedon(BasePlanner):
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)
         self.waypoints = {}  # drone index -> cells still to fly to, in order
+
+    def parked(self, drone):
+        return not self.waypoints.get(drone.index)
 
     def assign(self):
         width, height = self.grid.width, self.grid.height
