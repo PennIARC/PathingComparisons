@@ -30,13 +30,14 @@ from Grid import NEIGHBOURS
 class BasePlanner:
     REFS = ("grid", "drones", "mines")  # shared objects, re-linked by the sim instead of copied in its undo history
     SIDESTEP_AFTER = 2  # ticks a drone waits behind another before stepping to one side
-    MAX_CLEARANCE = 5   # widest clearance any planner aims for (the artifact's maxClear); None for no cap
 
     def __init__(self, grid, drones, mines):
         self.grid = grid
         self.drones = drones
         self.mines = mines
         self.start = clearance.start_cell(grid.width, grid.height)
+        self.maxClearance = 5  # widest clearance aimed for (the artifact's maxClear); the sim sets it from its settings
+        self.turnPenalty = 0   # extra ticks per 90 degree turn; set by the sim, for planners that want to plan around it
         self.done = False
         self.result = None
         self.path = []      # the path the planner currently has in mind, for the visualizer
@@ -71,7 +72,7 @@ class BasePlanner:
         return clearance.distance_to_mines(blocked)
 
     def capped(self, k):
-        return k if self.MAX_CLEARANCE is None else min(k, self.MAX_CLEARANCE)
+        return min(k, self.maxClearance)
 
     def seen(self, cell):
         return self.grid.cells[cell[1]][cell[0]].searched
@@ -112,14 +113,16 @@ class BasePlanner:
         options.sort(reverse=True)  # close the bigger gap first
         occupied = {d.position for d in self.drones if d is not drone}
         free = [cell for _, cell in options if cell not in occupied]
-        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER:  # stuck behind a drone: step to one side
-            free = [(x + sx, y + sy) for sx, sy in NEIGHBOURS
-                    if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
+        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER:
+            # Stuck behind a drone: keep right, so two drones meeting head-on pass on opposite sides
+            mx, my = options[0][1][0] - x, options[0][1][1] - y
+            sides = ((-my, mx), (my, -mx), (-mx, -my))  # right, left, back (y grows downwards)
+            free = [(x + sx, y + sy) for sx, sy in sides if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
         drone.route = [free[0] if free else options[0][1]]
 
     def resolve_moves(self):
         """Lets a drone step unless its next cell is held by a drone staying put, already claimed, or a swap."""
-        wants = {d: d.route[0] for d in self.drones if d.route}
+        wants = {d: d.route[0] for d in self.drones if d.route and not d.turning}  # a turning drone stays put this tick
         at = {d.position: d for d in self.drones}
         moving = set(wants)
         changed = True

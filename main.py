@@ -21,7 +21,7 @@ TITLE_BAR_H = 28        # px the window's own title bar takes on macOS, counted 
 SCALE_DOWN_FACTOR = 1   # draw at full resolution: the 40 x 150 field needs every pixel
 PADDING = 20            # px (in scaled-down space) kept clear around each grid
 TITLE_H = 16            # px above each grid for its title
-BAR_H = 36              # px at the bottom for the buttons
+BAR_H = 64              # px at the bottom for the two rows of controls
 TILE_GAP = 1            # px between cells, which is what makes the grid visible
 STEPS_PER_SECOND = 40   # auto-step speed while playing
 BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cells
@@ -30,6 +30,8 @@ MINE_RATE_STEP = 0.0025    # the slider moves in steps of this size (0.25%)
 MAX_CLUSTER_WEIGHT = 20.0  # right-hand end of the clustering slider; its left-hand end is 1x (no clustering)
 CLUSTER_WEIGHT_STEP = 0.5
 MAX_MINE_ROUNDS = 12   # right-hand end of the rounds slider; its left-hand end is 1 round
+TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's - / + buttons step through
+CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
 HOLD_DELAY = 0.2           # seconds an arrow key or the Step / Back button must be held before it starts repeating
 TRAIL_SUPERSAMPLE = 2      # trails and drones are drawn this many times larger, then shrunk, to smooth their edges
 TRAIL_WIDTH = 1.5          # trail thickness, in scaled-down px
@@ -260,50 +262,78 @@ def main():
     font_regular = fonts["regular18"]
     font_small = fonts["regular13"]
 
-    # Optional starting map, e.g. to replay one that stress_test.py flagged
+    # Optional starting map, e.g. to replay one that benchmark.py flagged
     parser = argparse.ArgumentParser(description="Path planning visualizer")
     parser.add_argument("--seed", type=int, help="mine layout every slider setting starts on (default 0)")
     parser.add_argument("--mines", type=float, help="share of cells that are mines, e.g. 0.2")
     parser.add_argument("--clustering", type=float, help="clustering multiplier, e.g. 10")
     parser.add_argument("--rounds", type=int, help="mine placement rounds, e.g. 8")
     parser.add_argument("--alg", choices=list(ALGS), help="search algorithm to start with (default inflate)")
+    parser.add_argument("--turn", type=int, choices=TURN_PENALTIES, help="extra ticks per 90 degree turn (default 0)")
+    parser.add_argument("--cap", type=int, help="widest clearance the algorithms aim for (default 5)")
     args = parser.parse_args()
     options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "clusterWeight": args.clustering,
-               "mineRounds": args.rounds, "alg": args.alg}
+               "mineRounds": args.rounds, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
     tile_size, positions = layout_grids((screen_width, screen_height), sim.world.width, sim.world.height, len(VIEWS))
     drone_layer_scale = tile_size * SCALE_DOWN_FACTOR * TRAIL_SUPERSAMPLE
     drone_layer = pygame.Surface((sim.world.width * drone_layer_scale, sim.world.height * drone_layer_scale)).convert()
     trail_layer = drone_layer.copy()
 
-    # ---------------- Bottom bar: Play, Back, Step, Reset, Randomize, algorithm, the three mine sliders, then the tick counter
+    # ---------------- Bottom bar, two rows. Top: Play, Back, Step, Reset, Randomize, algorithm, the turn penalty and
+    # clearance cap steppers, then the tick counter. Bottom: the three mine sliders.
     button_h, gap = 22, 6
     widths = [44, 44, 44, 46, 74, 96]
     slider_w, status_w = 56, 60
+
+    def step_turn(delta):
+        i = TURN_PENALTIES.index(sim.turnPenalty) + delta
+        if 0 <= i < len(TURN_PENALTIES):
+            sim.set_turn_penalty(TURN_PENALTIES[i])
+
+    def step_cap(delta):
+        cap = sim.maxClearance + delta
+        if CLEARANCE_CAPS[0] <= cap <= CLEARANCE_CAPS[1]:
+            sim.set_max_clearance(cap)
+
+    # (label text, what to call with -1 / +1, label width)
+    stepper_specs = [(lambda: f"turn penalty {sim.turnPenalty}", step_turn, 94), (lambda: f"cap {sim.maxClearance}", step_cap, 46)]
     # (start value, left end, right end, step, what to call while dragging, label text, label width)
     slider_specs = [
         (sim.mineRate, 0.0, MAX_MINE_RATE, MINE_RATE_STEP, sim.set_mine_rate,
-         lambda: f"mines {sim.mineRate * 100:.1f}%", 90),
+         lambda: f"mines {sim.mineRate * 100:.2f}%", 84),
         (sim.clusterWeight, 1.0, MAX_CLUSTER_WEIGHT, CLUSTER_WEIGHT_STEP, sim.set_cluster_weight,
-         lambda: f"clustering {sim.clusterWeight:.1f}x", 82),
+         lambda: f"clustering {sim.clusterWeight:.1f}x", 106),
         (sim.mineRounds, 1, MAX_MINE_ROUNDS, 1, sim.set_mine_rounds,
          lambda: f"rounds {sim.mineRounds}", 64),
     ]
-    bar_w = sum(widths) + gap * len(widths) + sum(slider_w + gap + 10 + spec[-1] for spec in slider_specs) + status_w
-    x = (screen_width - bar_w) // 2
-    bar_y = screen_height - BAR_H + (BAR_H - button_h) // 2 - 4
+    row1_y = screen_height - BAR_H + 4
+    row2_y = row1_y + button_h + 8
+
+    row1_w = sum(widths) + gap * len(widths) + sum(2 * button_h + 12 + label_w + gap for _, _, label_w in stepper_specs) + status_w
+    x = (screen_width - row1_w) // 2
     buttons = []
     for label, w in zip(["Play", "Back", "Step", "Reset", "Randomize", ""], widths):
-        buttons.append(Button((x, bar_y, w, button_h), label))
+        buttons.append(Button((x, row1_y, w, button_h), label))
         x += w + gap
     play_button, back_button, step_button, reset_button, randomize_button, alg_button = buttons
+    steppers = []  # (minus button, plus button, label function, x of the label, apply)
+    for label, apply, label_w in stepper_specs:
+        minus = Button((x + 6, row1_y, button_h, button_h), "-")
+        plus = Button((minus.rect.right + 6 + label_w, row1_y, button_h, button_h), "+")
+        steppers.append((minus, plus, label, minus.rect.right + 6, apply))
+        x = plus.rect.right + gap
+    status_x = x + 6
+    text_y = row1_y + (button_h - font_small.get_height()) / 2
+
+    row2_w = sum(slider_w + gap + 10 + spec[-1] for spec in slider_specs)
+    x = (screen_width - row2_w) // 2
     sliders = []  # (slider, x of its label)
     for value, low, high, step, apply, label, label_w in slider_specs:
-        slider = Slider((x + 6, bar_y, slider_w, button_h), value, low, high, step, apply, label)
+        slider = Slider((x + 6, row2_y, slider_w, button_h), value, low, high, step, apply, label)
         sliders.append((slider, slider.rect.right + gap + 2))
         x = slider.rect.right + gap + 4 + label_w
-    status_x = x
-    text_y = bar_y + (button_h - font_small.get_height()) / 2
+    slider_text_y = row2_y + (button_h - font_small.get_height()) / 2
 
     pygame.mouse.set_visible(False)
     playing = False
@@ -353,6 +383,11 @@ def main():
                 elif randomize_button.hit((mx, my)):
                     sim.randomize()
                     playing = False
+                elif any(m.hit((mx, my)) or p.hit((mx, my)) for m, p, _, _, _ in steppers):
+                    for minus, plus, _, _, apply in steppers:
+                        if minus.hit((mx, my)) or plus.hit((mx, my)):
+                            apply(-1 if minus.hit((mx, my)) else 1)
+                    playing = False
                 elif alg_button.hit((mx, my)):  # next algorithm, same map
                     names = list(ALGS)
                     sim.set_alg(names[(names.index(sim.alg) + 1) % len(names)])
@@ -395,9 +430,13 @@ def main():
         screenUI.fill((0, 0, 0, 0))
         for button in buttons:
             button.draw(screenUI, font_small, (mx, my))
+        for minus, plus, label, label_x, _ in steppers:
+            minus.draw(screenUI, font_small, (mx, my))
+            plus.draw(screenUI, font_small, (mx, my))
+            drawText(screenUI, TEXT_COLOR, font_small, label_x, text_y, label())
         for slider, label_x in sliders:
             slider.draw(screenUI)
-            drawText(screenUI, TEXT_COLOR, font_small, label_x, text_y, slider.label())
+            drawText(screenUI, TEXT_COLOR, font_small, label_x, slider_text_y, slider.label())
         drawText(screenUI, TEXT_COLOR, font_small, status_x, text_y, f"tick {sim.tick}" + ("  done" if sim.finished() else ""))
         drawText(screenUI, TEXT_COLOR, font_small, PADDING, 4, result_text(sim))
         drawText(screenUI, FPS_COLOR, font_regular, 5, screen_height - 30 / (SCALE_DOWN_FACTOR ** (1 / 1.8)),

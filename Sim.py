@@ -12,13 +12,17 @@ MINE_RATE = 0.0225   # fraction of the real map's cells that are mines (135 on t
 MINE_ROUNDS = 1      # mines are placed in this many rounds; from the second round on they favour existing ones
 CLUSTER_WEIGHT = 1.0 # in those later rounds a cell next to a mine is this many times as likely (1 = no clustering)
 CLEAR_ROWS = 3       # rows at each end of the field kept free of mines (GridTesting's safe buffer)
+MAX_CLEARANCE = 5    # default cap on the clearance the algorithms aim for (the artifact's maxClear)
 
 
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, clusterWeight=CLUSTER_WEIGHT,
-                 mineRounds=MINE_ROUNDS, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate"):
+                 mineRounds=MINE_ROUNDS, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
+                 turnPenalty=0, maxClearance=MAX_CLEARANCE):
         self.numDrones = numDrones
         self.alg = alg  # key into algs.ALGS
+        self.turnPenalty = turnPenalty    # extra ticks a drone spends per 90 degree turn (a U-turn costs two)
+        self.maxClearance = maxClearance  # widest clearance the algorithms aim for
         self.clusterWeight = clusterWeight
         self.mineRounds = mineRounds
         self.size = (width or GRID_WIDTH, height or GRID_HEIGHT)
@@ -40,7 +44,7 @@ class Simulation:
         self.knownMines = set()  # (x, y) mine cells seen so far, shared by every drone
         self.cellPasses = {}         # (cell, cell) -> times any drone has flown between them, shared by every drone
         self.drones = spawn_drones(self.world, self.knownMines, self.cellPasses, self.numDrones)
-        self.planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
+        self.planner = self._new_planner()
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
         self.place_mines()
@@ -49,6 +53,21 @@ class Simulation:
         self.sense()
         self.planner.assign()
         self.version += 1
+
+    def _new_planner(self):
+        planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
+        planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
+        return planner
+
+    def set_turn_penalty(self, penalty):
+        """Changes the turn penalty and resets on the same map."""
+        self.turnPenalty = penalty
+        self.reset()
+
+    def set_max_clearance(self, cap):
+        """Changes the clearance cap and resets on the same map."""
+        self.maxClearance = cap
+        self.reset()
 
     def set_alg(self, alg):
         """Switches algorithm and resets on the same map."""
@@ -170,11 +189,13 @@ class Simulation:
             return False
         if self.keepHistory:
             self.history.append(self._snapshot())
+        for drone in self.drones:
+            drone.start_tick(self.turnPenalty)
         moving = self.planner.resolve_moves()
         for drone in self.drones:
             if drone in moving:
                 drone.advance()
-            elif drone.route:
+            elif drone.route and not drone.turning:
                 drone.wait()
         self.record_visits()
         self.sense()
@@ -199,7 +220,7 @@ class Simulation:
         self.liveMap.touch()
         for drone in self.drones:
             drone.mines, drone.passCounts = self.knownMines, self.cellPasses
-        self.planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
+        self.planner = self._new_planner()
         self.planner.set_state(plannerState)
         self.tick -= 1
         self.version += 1

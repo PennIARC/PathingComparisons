@@ -65,6 +65,12 @@ class Drone:
         self.route = []         # cell-by-cell steps to the cell it is heading for, next cell first
         self.blockedTicks = 0   # ticks in a row spent waiting behind another drone
 
+        # Turning, when the sim charges for it
+        self.heading = None     # (dx, dy) of the last step; None until the first one
+        self.turnDir = None     # direction the drone is turning towards, if it is part way through a turn
+        self.turnLeft = 0       # ticks of that turn still to sit out
+        self.turning = False    # spending this tick turning, so it stays put
+
     def clone(self):
         """A copy for the sim's undo history. The shared mine set and pass counts are re-linked by the sim."""
         other = copy.copy(self)
@@ -81,10 +87,28 @@ class Drone:
         self.visited.add(self.position)
         self.targets.discard(self.position)
 
+    def start_tick(self, turnPenalty):
+        """Works out whether the drone spends this tick turning: `turnPenalty` ticks per 90 degrees, a U-turn being two."""
+        self.turning = False
+        if not self.route:
+            return
+        direction = (self.route[0][0] - self.position[0], self.route[0][1] - self.position[1])
+        if not turnPenalty or self.heading is None or direction == self.heading:
+            self.turnDir = None
+            return
+        if self.turnDir != direction:  # a new turn (or a change of mind part way through one)
+            uTurn = direction == (-self.heading[0], -self.heading[1])
+            self.turnDir, self.turnLeft = direction, turnPenalty * (2 if uTurn else 1)
+        if self.turnLeft > 0:
+            self.turnLeft -= 1
+            self.turning = True
+
     def advance(self):
         """Moves one cell along the route."""
         previous = self.position
         self.position = self.route.pop(0)
+        self.heading = (self.position[0] - previous[0], self.position[1] - previous[1])
+        self.turnDir = None
         self.trail.append(self.position)
         step = (min(previous, self.position), max(previous, self.position))
         self.trailLanes.append(self.passCounts.get(step, 0))

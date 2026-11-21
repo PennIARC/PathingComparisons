@@ -3,6 +3,7 @@
     .venv/bin/python3 benchmark.py                    # 20 maps of each kind, every algorithm
     .venv/bin/python3 benchmark.py 50 --algs bous     # 50 maps of each kind, one algorithm
     .venv/bin/python3 benchmark.py 20 --kinds dense   # only kinds whose name contains "dense"
+    .venv/bin/python3 benchmark.py 20 --turn 2 --cap 20   # 2 extra ticks per 90 degree turn, no real clearance cap
 
 An algorithm is scored by ticks until it declares its path (lower is better).
 Its path is then compared with the best path on the true map, found by
@@ -23,7 +24,7 @@ import numpy as np
 
 import clearance
 from algs import ALGS
-from Sim import Simulation
+from Sim import MAX_CLEARANCE, Simulation
 
 TICK_LIMIT = 20000  # a run still going after this many ticks counts as stuck
 
@@ -52,8 +53,9 @@ def check_path(sim, result):
     return problems
 
 
-def run_one(alg, rate, weight, rounds, seed):
-    sim = Simulation(alg=alg, mineRate=rate, clusterWeight=weight, mineRounds=rounds, seed=seed)
+def run_one(alg, rate, weight, rounds, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE):
+    sim = Simulation(alg=alg, mineRate=rate, clusterWeight=weight, mineRounds=rounds, seed=seed,
+                     turnPenalty=turnPenalty, maxClearance=maxClearance)
     problems = []
     started = time.perf_counter()
     while sim.tick < TICK_LIMIT:
@@ -110,13 +112,15 @@ if __name__ == "__main__":
     parser.add_argument("count", type=int, nargs="?", default=20, help="maps of each kind (seeds 0 .. count-1)")
     parser.add_argument("--algs", nargs="+", choices=list(ALGS), default=list(ALGS))
     parser.add_argument("--kinds", nargs="+", default=[], help="only kinds whose name contains one of these")
+    parser.add_argument("--turn", type=int, default=0, help="extra ticks per 90 degree turn (0, 1 or 2)")
+    parser.add_argument("--cap", type=int, default=MAX_CLEARANCE, help="widest clearance the algorithms aim for")
     args = parser.parse_args()
     allClean = True
     for name, (rate, weight, rounds) in MAP_KINDS.items():
         if args.kinds and not any(k in name for k in args.kinds):
             continue
         for alg in args.algs:
-            results = [run_one(alg, rate, weight, rounds, seed) for seed in range(args.count)]
+            results = [run_one(alg, rate, weight, rounds, seed, args.turn, args.cap) for seed in range(args.count)]
             for r in results:
                 if r["problems"]:
                     print(f"  PROBLEM {alg} '{name}' seed {r['seed']}: " + "; ".join(r["problems"][:3]))
