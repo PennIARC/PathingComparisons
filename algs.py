@@ -621,6 +621,10 @@ class Inflate(BasePlanner):
         current = max(self.steps(byIndex[o].position, r) + length for o, r, _, length in jobs)
         best, bestTime = None, current
         for drones in itertools.permutations(self.drones, len(jobs)):
+            # a job whose every remaining point is where the new drone already stands would leave it nothing to fly
+            # (it would then sit still and never re-read those cells), so a hand-over like that isn't allowed
+            if any(d.index != o and all(c == d.position for c in [r] + rest) for d, (o, r, rest, _) in zip(drones, jobs)):
+                continue
             time = max(self.steps(d.position, r) + length + (self.SWITCH_COST if d.index != o else 0)
                        for d, (o, r, _, length) in zip(drones, jobs))
             if time < bestTime:

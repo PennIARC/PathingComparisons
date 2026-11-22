@@ -110,10 +110,12 @@ def make(outDir, version, trajectories, seedsPer, rngSeed=1):
 
 
 def study(resultsDir, designPath):
+    """Prints mu*, mu and sigma for every output and factor. Effects are paired by seed: a step's two points are
+    compared only on the seeds (maps) both have, so partial results can be studied and map noise cancels."""
     design = json.load(open(designPath))
     algs = design.get("algs", ["bous", "sweepband", "inflate"])
     ratios = design.get("ratios", [("inflate", "bous"), ("inflate", "sweepband")])
-    byKey, byPoint = {}, collections.defaultdict(list)
+    byId, byPoint = {}, {}  # v2: task id -> result; v1: (point, alg, seed) -> result
     bad = 0
     for path in glob.glob(os.path.join(resultsDir, "**", "results*.jsonl"), recursive=True):
         for line in open(path):
@@ -121,46 +123,58 @@ def study(resultsDir, designPath):
             if "width" not in r or r.get("problems"):
                 bad += 1
                 continue
+            t = r.get("droneTicks", {})
+            r["_blind"] = (t.get("travel", 0) if t.get("scan", 0) or t.get("charge", 0) else 0) / (sum(t.values()) or 1)
+            r["_wasted"] = r.get("wastedReads", 0) / max(1, r.get("reads", 0))
             if "keys" in design["points"][0]:
-                byKey[r["id"]] = r["ticks"]
+                byId[r["id"]] = r
             else:
-                byPoint[(r["point"], r["alg"])].append(r["ticks"])
-    print(f"runs read: {len(byKey) + sum(len(v) for v in byPoint.values())}, failed or with problems: {bad}")
+                byPoint[(r["point"], r["alg"], r["seed"])] = r
+    print(f"runs read: {len(byId) + len(byPoint)}, failed or with problems: {bad}")
 
-    def ticks(i, alg):
+    def runs(i, alg):
+        """{seed index: result} for one point and algorithm."""
         p = design["points"][i]
         if "keys" in p:
-            got = [byKey[k] for k in p["keys"][alg] if k in byKey]
-            return got if len(got) == len(p["keys"][alg]) else None
-        return byPoint.get((i, alg)) or None
+            return {s: byId[k] for s, k in enumerate(p["keys"][alg]) if k in byId}
+        base = p["traj"] * 100
+        return {s: byPoint[(i, alg, base + s)] for s in range(design["seeds"]) if (i, alg, base + s) in byPoint}
 
-    def output(i):
-        m = {}
+    def outputs(i):
+        """{output name: {seed index: value}} for one point."""
+        rs = {a: runs(i, a) for a in algs}
+        out = {}
         for a in algs:
-            t = ticks(i, a)
-            if not t:
-                return None
-            m[a] = math.log(statistics.mean(t))
-        out = {f"log {a}": m[a] for a in algs}
-        out.update({f"{a}/{b}": m[a] - m[b] for a, b in ratios})
+            out[f"log {a}"] = {s: math.log(r["ticks"]) for s, r in rs[a].items()}
+            out[f"blind travel {a}"] = {s: r["_blind"] for s, r in rs[a].items()}
+            out[f"wasted reads {a}"] = {s: r["_wasted"] for s, r in rs[a].items()}
+        for a, b in ratios:
+            out[f"{a}/{b}"] = {s: math.log(rs[a][s]["ticks"]) - math.log(rs[b][s]["ticks"]) for s in rs[a] if s in rs[b]}
         return out
 
-    outs = {i: output(i) for i in range(len(design["points"]))}
+    cache = {}
     effects = collections.defaultdict(lambda: collections.defaultdict(list))
-    for s in design["steps"]:
-        a, b = outs.get(s["from"]), outs.get(s["to"])
-        if a and b:
-            for key in a:
-                effects[key][s["factor"]].append((b[key] - a[key]) / (s["delta"] / (len(design["factors"][s["factor"]]) - 1)))
+    for st in design["steps"]:
+        for i in (st["from"], st["to"]):
+            if i not in cache:
+                cache[i] = outputs(i)
+        a, b = cache[st["from"]], cache[st["to"]]
+        scale = st["delta"] / (len(design["factors"][st["factor"]]) - 1)
+        for key in a:
+            common = set(a[key]) & set(b[key])
+            if common:
+                diff = statistics.mean(b[key][s] - a[key][s] for s in common)
+                effects[key][st["factor"]].append(diff / scale)
     for key in effects:
-        print(f"\n== {key}: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma")
+        unit = "share of drone-ticks / readings" if key.startswith(("blind", "wasted")) else "log units: 0.1 is about 10%"
+        print(f"\n== {key}: mu* (mean |effect|, {unit}), mu (signed: + means higher levels raise it), sigma")
         rows = sorted(effects[key].items(), key=lambda kv: -statistics.mean(abs(e) for e in kv[1]))
         for name, es in rows:
             mustar = statistics.mean(abs(e) for e in es)
             if mustar < 1e-9:
                 continue  # a factor this output never reads
             print(f"  {name:18} mu* {mustar:6.3f}  mu {statistics.mean(es):+6.3f}  sigma {statistics.pstdev(es):6.3f}  n {len(es)}")
-    return outs
+    return effects
 
 
 if __name__ == "__main__":

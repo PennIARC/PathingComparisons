@@ -86,7 +86,8 @@ class PruneSweep(BasePlanner):
 
     def build_lanes(self):
         width = self.grid.width
-        self.centres = sorted({min(cx, width - 2) for cx in range(1, width + 1, 3)})
+        r = self.sight  # lanes one footprint (2 * sight + 1 columns) apart, so the views tile the width
+        self.centres = sorted({min(cx, width - 1 - r) for cx in range(r, width + r, 2 * r + 1)})
         self.laneCols = {c: [] for c in self.centres}
         for col in range(width):
             self.laneCols[min(self.centres, key=lambda c: (abs(c - col), c))].append(col)
@@ -210,15 +211,15 @@ class PruneSweep(BasePlanner):
             drone = self.drones[i]
             a = drone.position[1] if job["scan"] else job["entry"][1]
             b = job["end"][1]
-            for y in range(min(a, b) - 1, max(a, b) + 2):
+            for y in range(min(a, b) - self.sight, max(a, b) + self.sight + 1):
                 claimed.add((job["lane"], y))
         return claimed
 
     def flight(self, lo, hi):
-        """Rows to fly so a 3-row view covers rows lo..hi, as (a, b) with a != b."""
-        height = self.grid.height
-        if hi - lo >= 2:
-            a, b = lo + 1, hi - 1
+        """Rows to fly so a (2 * sight + 1)-row view covers rows lo..hi, as (a, b) with a != b."""
+        height, r = self.grid.height, self.sight
+        if hi - lo >= 2 * r:
+            a, b = lo + r, hi - r
         else:
             a = b = min(max((lo + hi) // 2, 0), height - 1)
         if a == b:
