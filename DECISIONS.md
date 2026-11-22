@@ -173,3 +173,11 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
 - Always 4 drones from now on (IARC specifies 4): no compute on other drone counts. The GUI drone-count tabs are removed.
 - Most important next: (1) hybrid methods that get prunesweep's cheap-cell win and Inflate's expensive-cell win (and cuthunt's chain hunt on wall-like maps); (2) how often each method loses badly (the 2.5x worst cases): bad luck or systematic.
 - After that, toward the real competition: obstacle detection and avoidance (reference: ../PathPlanning, which has obstacles but no mine logic); real-world disturbances (drift, slow or inexact turns, drones pausing or dying, regions with harder-to-detect mines or false positives); communication limits (few channels at low Hz, a drone going silent); other constraints.
+
+## Robustness group: `disturb` (2026-11-22)
+
+- Keys (Sim.DISTURB): deathTime / deathDrone / deathRate / maxDeaths, pauseRate / pauseLen, releaseAfter, minSep, launchStagger, wind. Empty dict: 48-run regression identical.
+- A dead drone leaves `sim.drones` (the list the planner shares), so every planner loop skips it; `sim.fleet` keeps all four for diagnostics and drawing. Planners get `drone_died(drone)` to hand its work back. Pausing or not-yet-launched drones stay in the list (they occupy their cell) with `drone.paused`, and get no new work.
+- Release rule: `drone.stuck` counts ticks pausing, waiting behind another drone, or stepping between the last few cells; at releaseAfter (default 15 when death or pauses are on) Inflate / sweepband / cuthunt drop the drone's claims and leg, prunesweep its job, bous hands the rest of its sweep to the nearest drone that isn't pausing (a dead drone's lanes too, for repeat passes).
+- minSep: a drone never ends a tick closer than minSep (Chebyshev) to another and closer than it was, so drones that start adjacent can still part. With minSep > 1 a blocked drone routes round the spacing zones by BFS at once (a single sidestep made it oscillate). benchmark.run_one flags a pair that closes to under minSep.
+- Wind: a step against the wind direction costs slowFactor times the ticks (Sim.step_cost).

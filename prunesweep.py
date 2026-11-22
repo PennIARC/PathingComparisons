@@ -124,6 +124,12 @@ class PruneSweep(BasePlanner):
     def parked(self, drone):
         return drone.index not in self.jobs
 
+    def drone_died(self, drone):
+        """A dead drone's segment goes back to the pool (its rows are no longer claimed)."""
+        self.jobs.pop(drone.index, None)
+        self.stall.pop(drone.index, None)
+        super().drone_died(drone)
+
     # ---------------- Lanes
 
     def build_lanes(self):
@@ -243,11 +249,11 @@ class PruneSweep(BasePlanner):
                 ys = (y - 1, job["end"][1] + 1) if job["end"][1] >= y else (job["end"][1] - 1, y + 1)
             lo, hi = max(0, ys[0] - 1 if not job["scan"] else ys[0]), min(height - 1, ys[1] + (1 if not job["scan"] else 0))
             left = work[lo:hi + 1, self.laneCols[job["lane"]]].any()
-            if not left or (job["scan"] and self.reached(drone, job["end"])) or ticks >= self.STALL:
+            if not left or (job["scan"] and self.reached(drone, job["end"])) or ticks >= self.STALL or self.stalled(drone):
                 del self.jobs[drone.index]
                 self.stall.pop(drone.index, None)
-        # Hand out segments to idle drones
-        idle = [d for d in self.drones if d.index not in self.jobs]
+        # Hand out segments to idle drones (not to one pausing or stalled)
+        idle = [d for d in self.drones if d.index not in self.jobs and not d.paused and not self.stalled(d)]
         for drone in sorted(idle, key=lambda d: d.index):
             claimed = self.claimed_rows()
             segs = next((found for tier in tiers if (found := self.segments(tier, claimed))), None)
@@ -258,8 +264,9 @@ class PruneSweep(BasePlanner):
 
     def claimed_rows(self):
         claimed = set()
+        byIndex = {d.index: d for d in self.drones}
         for i, job in self.jobs.items():
-            drone = self.drones[i]
+            drone = byIndex[i]
             a = drone.position[1] if job["scan"] else job["entry"][1]
             b = job["end"][1]
             for y in range(min(a, b) - self.sight, max(a, b) + self.sight + 1):

@@ -127,7 +127,7 @@ def legs_color(sim, x, y):
         return MINE_COLOR
     base = SEEN_COLOR if cell.searched else UNSEEN_COLOR
     owner = sim.planner.claims.get((x, y))
-    return blend(base, sim.drones[owner].color, CLAIM_OPACITY) if owner is not None else base
+    return blend(base, sim.fleet[owner].color, CLAIM_OPACITY) if owner is not None else base
 
 
 def draw_legs(surface, sim, tile_size, origin):

@@ -82,7 +82,14 @@ class Drone:
         self.sight = SIGHT_RANGE  # footprint radius: the drone reads the (2 * sight + 1) square around it
         self.reads = 0          # readings taken, for diagnostics
         self.wasted = 0         # readings of cells that already had every pass they need
-        self.ticks = dict.fromkeys(("scan", "travel", "turn", "charge", "wait", "idle"), 0)  # how each tick was spent
+        self.ticks = dict.fromkeys(("scan", "travel", "turn", "charge", "wait", "idle", "pause"), 0)  # how each tick was spent
+
+        # Disturbances (Sim.py's `disturb`): all off by default
+        self.alive = True       # False once it has died (landed): the sim drops it from the drone list
+        self.launched = True    # False until its staggered launch tick: it sits on its spawn cell, not moving or sensing
+        self.pauseLeft = 0      # ticks of a pause still to sit out: hovering in place, not moving or sensing
+        self.paused = False     # not launched yet, or pausing: holds still and gets no new work
+        self.stuck = 0          # ticks in a row spent pausing or waiting behind another drone (the planners' release rule)
 
     def clone(self):
         """A copy for the sim's undo history. The shared mine set and pass counts are re-linked by the sim."""
@@ -167,7 +174,7 @@ class Drone:
         clear. Whether the n-th reading of a cell misses is fixed by (seed,
         cell, n), so every algorithm gets the same luck on the same map.
         """
-        if not self.scanning:
+        if not self.scanning or self.paused:
             return
         for x, y in self.visible_cells(world):
             last = self.lastRead.get((x, y))
