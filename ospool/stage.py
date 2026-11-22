@@ -65,6 +65,10 @@ request_disk   = 1GB
 # SIGILL (exit 132) on AMD Opteron 6172 slots in btb-morris-v2. No comment after a value: HTCondor parses it as part of it.
 requirements = (GLIDEIN_ResourceName =!= "MTState-Tempest-CE1") && (Microarch =?= "x86_64-v2" || Microarch =?= "x86_64-v3" || Microarch =?= "x86_64-v4")
 
+# Input-transfer holds (code 13) from execution points that can't verify the OSDF caches' TLS certificates were seen at
+# several sites (MSU-DataMachine, CHTC-Spark); release them after 5 min so they match elsewhere. Not yet verified.
+periodic_release = (HoldReasonCode == 13) && ((time() - EnteredCurrentStatus) > 300)
+
 queue tag, index from {params}
 """
 
