@@ -27,6 +27,7 @@ SENSING = {           # how drones sense and move; these defaults are the origin
     "scanSlow": 1,       # ticks per cell while scanning; above 1, drones travel blind at 1 tick per cell between scan legs
     "eightWay": False,   # drones and the person move 8 ways (diagonals cost sqrt(2)) and clearance is Chebyshev
     "sight": 1,          # footprint radius: a drone reads the (2 * sight + 1) square around it
+    "restart": 0,        # ticks a drone needs to get moving again after waiting or sitting idle (speeding back up)
 }
 ARTIFACT_SENSING = {"hitRate": 0.9, "passesNeeded": 2, "scanSlow": 2, "eightWay": True}  # the Claude artifact's model
 LINE_SPACING = 4     # lines: fewest rows between two horizontal lines, so a gap is always reachable from the next one
@@ -262,7 +263,7 @@ class Simulation:
         if self.keepHistory:
             self.history.append(self._snapshot())
         for drone in self.drones:
-            drone.start_tick(self.turnPenalty)
+            drone.start_tick(self.turnPenalty, self.sensing.get("restart", 0))
             if not drone.route:
                 drone.clock, drone.ready = 0.0, True
             elif not drone.turning:  # bank a tick towards the next step; it can't save up beyond one step
@@ -277,8 +278,11 @@ class Simulation:
             elif drone.route and not drone.turning and drone.ready:
                 drone.ticks["wait"] += 1
                 drone.wait()
+                drone.stopped = True
             else:
                 drone.ticks["turn" if drone.turning else "charge" if drone.route else "idle"] += 1
+                if not drone.route:
+                    drone.stopped = True
         self.record_visits()
         self.sense()
         self.tick += 1

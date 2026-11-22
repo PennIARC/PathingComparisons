@@ -30,6 +30,9 @@ from algs import ALGS
 from Sim import ARTIFACT_SENSING, MAX_CLEARANCE, SENSING, Simulation
 
 TICK_LIMIT = 20000  # a run still going after this many ticks counts as stuck
+DEADLINES = (600, 900, 1200)  # ticks at which the anytime answer is recorded; 1200 ticks x 0.35 s = 7 min, the survey limit
+SEC_PER_TICK = 0.35            # seconds per tick (one 2 ft step at ~1.75 m/s), for the IARC score's flight minutes
+FT_PER_CELL = 2
 BENCH_HEIGHT = 75   # benchmark field length in cells: half the visualizer's 150, to keep runs short
 
 # name -> share of cells that are mines (placed uniformly at random)
@@ -61,6 +64,37 @@ def check_path(sim, result):
     return problems, actual
 
 
+def anytime_answer(sim):
+    """(width, path) the planner could declare right now: the widest connected k on its pessimistic map."""
+    p = sim.planner
+    pess = p.pessimistic_dist()
+    k = p.capped(clearance.max_width(pess, p.start, p.eightWay))
+    path = clearance.shortest_path(pess, k, p.start, p.eightWay) if k else None
+    return (k if path else 0), path
+
+
+def iarc_score(sim, width, path, ticks):
+    """The 2027 Mission 10 score for a declared path: 150000 W / ((1 + B) L (1 + 7A)), with W the corridor width in ft
+    ((2k - 1) cells for clearance k), L the centreline length in ft, A the flight minutes and B the real mines inside
+    the declared corridor. 0 when there is no path or A is over 7 minutes."""
+    minutes = ticks * SEC_PER_TICK / 60
+    if not path or not width or minutes > 7:
+        return {"score": 0.0, "minutes": round(minutes, 2), "missed": 0}
+    band = clearance.band(path, width, sim.world.width, sim.world.height, sim.sensing["eightWay"])
+    missed = sum(sim.world.cells[y][x].isMine for x, y in band)
+    W = (2 * width - 1) * FT_PER_CELL
+    L = max(1e-9, clearance.path_length(path) * FT_PER_CELL)
+    return {"score": round(150000 * W / ((1 + missed) * L * (1 + 7 * minutes)), 3), "minutes": round(minutes, 2), "missed": missed}
+
+
+def path_turns(path):
+    """Direction changes along a path: how hard it is to follow."""
+    if not path or len(path) < 3:
+        return 0
+    steps = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(path, path[1:])]
+    return sum(s != t for s, t in zip(steps, steps[1:]))
+
+
 def step_ok(a, b, eight):
     dx, dy = abs(a[0] - b[0]), abs(a[1] - b[1])
     return max(dx, dy) == 1 if eight else dx + dy == 1
@@ -75,10 +109,16 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
     eight = sim.sensing["eightWay"]
     problems = []
     started = time.perf_counter()
+    deadline = {}  # tick -> answer the planner could declare then (only for deadlines reached before the proof)
+    stepTimes = []
     while sim.tick < TICK_LIMIT:
         before = [d.position for d in sim.drones]
+        t0 = time.perf_counter()
         if not sim.step():
             break
+        stepTimes.append(time.perf_counter() - t0)
+        if sim.tick in DEADLINES and not sim.finished():
+            deadline[sim.tick] = anytime_answer(sim)
         after = [d.position for d in sim.drones]
         if len(set(after)) != len(after):
             problems.append(f"tick {sim.tick}: two drones in one cell")
@@ -90,15 +130,31 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
                     problems.append(f"tick {sim.tick}: drones {i} and {j} swapped places")
         if len(problems) > 5:
             break
+    def at_deadlines(final):
+        """Per deadline: width, length, true width, IARC score of the answer declared then (the proven one if done)."""
+        out = {}
+        for t in DEADLINES:
+            k, path = deadline[t] if t in deadline else final if final else (0, None)
+            ticksUsed = t if t in deadline else sim.tick
+            true = clearance.path_width(path, np.array([[c.isMine for c in row] for row in sim.world.cells]), eight) if path else 0
+            out[str(t)] = {"width": k, "length": clearance.path_length(path), "trueWidth": true, "proven": t not in deadline,
+                           **iarc_score(sim, k, path, ticksUsed)}
+        return out
+    stepTimes.sort()
+    timing = {"stepP95": round(stepTimes[int(0.95 * (len(stepTimes) - 1))], 4) if stepTimes else 0}
     if not sim.finished():
         problems.append(f"no answer after {sim.tick} ticks")
-        return {"seed": seed, "ticks": sim.tick, "problems": problems}
+        return {"seed": seed, "ticks": sim.tick, "problems": problems, "deadlines": at_deadlines(None), **timing}
     result, best = sim.planner.result, sim.optimal
     pathProblems, trueWidth = check_path(sim, result)
     problems += pathProblems
     length, bestLength = clearance.path_length(result["path"]), clearance.path_length(best["path"])
     return {
         **sim.diagnostics(),
+        **timing,
+        "deadlines": at_deadlines((result["width"], result["path"])),
+        "iarc": iarc_score(sim, result["width"], result["path"], sim.tick),  # the score if the proven answer is declared
+        "turns": path_turns(result["path"]),
         "trueWidth": trueWidth,  # the declared path's real clearance; below "width" if a missed mine is in its band
         "seed": seed,
         "ticks": sim.tick,

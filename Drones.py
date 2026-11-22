@@ -71,6 +71,9 @@ class Drone:
         self.turnDir = None     # direction the drone is turning towards, if it is part way through a turn
         self.turnLeft = 0       # ticks of that turn still to sit out
         self.turning = False    # spending this tick turning, so it stays put
+        self.stopped = False    # waited or sat idle last tick, so starting again costs Sim.SENSING["restart"] ticks
+        self.restartLeft = 0    # ticks of a restart still to sit out
+        self.restartPaid = False  # the current stop's restart cost has been charged
 
         # Moving and sensing, when the sim models them (see Sim.py's hitRate, scanSlow and eightWay)
         self.scanning = True    # reading the cells under it; False means travelling blind at full speed
@@ -100,10 +103,17 @@ class Drone:
         self.visited.add(self.position)
         self.targets.discard(self.position)
 
-    def start_tick(self, turnPenalty):
-        """Works out whether the drone spends this tick turning: `turnPenalty` ticks per 90 degrees, a U-turn being two."""
+    def start_tick(self, turnPenalty, restart=0):
+        """Works out whether the drone spends this tick turning: `turnPenalty` ticks per 90 degrees, a U-turn being two,
+        and `restart` ticks to get going again after waiting or sitting idle (a multirotor must speed up again)."""
         self.turning = False
         if not self.route:
+            return
+        if restart and self.stopped and self.heading is not None and not self.restartPaid:
+            self.restartLeft, self.restartPaid = restart, True
+        if self.restartLeft > 0:
+            self.restartLeft -= 1
+            self.turning = True
             return
         direction = (self.route[0][0] - self.position[0], self.route[0][1] - self.position[1])
         if not turnPenalty or self.heading is None or direction == self.heading:
@@ -134,6 +144,7 @@ class Drone:
             self.new_pass()
         self.heading = heading
         self.moves += 1
+        self.stopped, self.restartPaid = False, False
         self.turnDir = None
         self.trail.append(self.position)
         step = (min(previous, self.position), max(previous, self.position))
