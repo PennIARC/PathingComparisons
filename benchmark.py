@@ -58,6 +58,11 @@ def check_path(sim, result):
     if any(not step_ok(a, b, eight) for a, b in zip(path, path[1:])):
         problems.append("path is not a walk of single steps")
     mines = np.array([[cell.isMine for cell in row] for row in sim.world.cells])
+    if sim.world.noFly:  # obstacles: walk-blocked and hidden ground count as mines (decision D2)
+        if any(cell in sim.world.noWalk for cell in path):
+            problems.append("path crosses a walk-blocking obstacle")
+        for x, y in sim.world.noFly:
+            mines[y, x] = True
     actual = clearance.path_width(path, mines, eight)
     if actual < k and sim.sensing["hitRate"] >= 1:
         problems.append(f"path claims clearance {k} but has {actual}")
@@ -120,6 +125,8 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
         if sim.tick in DEADLINES and not sim.finished():
             deadline[sim.tick] = anytime_answer(sim)
         after = [d.position for d in sim.drones]
+        if sim.world.noFly and any(p in sim.world.noFly for p in after):
+            problems.append(f"tick {sim.tick}: a drone entered a flight-blocking obstacle")
         if len(set(after)) != len(after):
             problems.append(f"tick {sim.tick}: two drones in one cell")
         for i, (a, b) in enumerate(zip(before, after)):

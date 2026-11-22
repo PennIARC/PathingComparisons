@@ -237,7 +237,8 @@ class CutHunt(Inflate):
         here = drone.position
         travel = self.SCORE == "travel"
         occupied = {d.position for d in self.drones if d is not drone}  # see Inflate.best_leg
-        nearest = sorted((c for c in cells if c not in occupied), key=lambda c: (self.steps(here, c), c[1], c[0]))[:self.CANDIDATES]
+        noFly = self.grid.noFly  # legs stop at known obstacles
+        nearest = sorted((c for c in cells if c not in occupied and c not in noFly), key=lambda c: (self.steps(here, c), c[1], c[0]))[:self.CANDIDATES]
 
         def value(found):
             return sum(weight.get(c, 1) for c in found)
@@ -257,7 +258,7 @@ class CutHunt(Inflate):
             for ux, uy in NEIGHBOURS:
                 x, y = start
                 seen, k, last = set(), 0, 0
-                while self.grid.in_bounds(x, y) and not (self.passesNeeded > 1 and (x, y) in occupied):
+                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.passesNeeded > 1 and (x, y) in occupied):
                     gain = self.footprint(x, y) & cells - seen - seenOnTrip
                     if (x, y) == here and k == 0:
                         gain = set()

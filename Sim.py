@@ -32,6 +32,17 @@ SENSING = {           # how drones sense and move; these defaults are the origin
 ARTIFACT_SENSING = {"hitRate": 0.9, "passesNeeded": 2, "scanSlow": 2, "eightWay": True}  # the Claude artifact's model
 LINE_SPACING = 4     # lines: fewest rows between two horizontal lines, so a gap is always reachable from the next one
 PLACE_TRIES = 200    # lines: attempts to fit each line before giving up on it
+OBSTACLE_KINDS = ("none", "trees", "clutter", "both")
+OBSTACLES = {          # defaults for Simulation.obstacles (addition 4); kind "none" (or no dict) turns obstacles off
+    "kind": "none",
+    "trees": 2,          # trees: how many
+    "canopyR": 3,        # trees: Chebyshev radius of the canopy, which blocks flight and hides the ground under it
+    "trunkR": 0,         # trees: Chebyshev radius of the trunk, which blocks walking
+    "rate": 0.03,        # clutter: share of the field's cells (outside the clear rows) covered; blocks flight and walking
+    "rounds": 4,         # clutter: placement rounds (PathPlanning's generator); later rounds grow clusters
+    "clusterWeight": 30, # clutter: how much likelier a cell next to existing clutter is to be picked
+    "obsSight": 3,       # cells (Chebyshev) from which a drone sees an obstacle
+}
 
 
 class Simulation:
@@ -42,7 +53,7 @@ class Simulation:
         # Real-world feature groups (each a dict of settings; None / {} means off, so old results reproduce):
         self.disturb = dict(disturb or {})      # drone death and pauses, wind, spacing, launch stagger (robustness)
         self.detect = dict(detect or {})        # false positives, hard regions, footprint-edge hit rate, mine belief
-        self.obstacles = dict(obstacles or {})  # trees / clutter that block flight, hide ground, block walking
+        self.obstacles = dict(obstacles or {})  # trees / clutter that block flight, hide ground, block walking (see OBSTACLES)
         self.comms = dict(comms or {})          # limited, unreliable links between drones and the planner; drift
         self.spawn = spawn  # Drones.SPAWNS: where the drones start on the bottom row
         self.sensing = {**SENSING, **(sensing or {})}  # see SENSING
@@ -74,6 +85,7 @@ class Simulation:
         self.planner = self._new_planner()
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
+        self.place_obstacles()
         self.place_mines()
         self.optimal = self.compute_optimal()
         self.record_visits()
@@ -132,6 +144,8 @@ class Simulation:
         for y, row in enumerate(self.world.cells):
             for x, cell in enumerate(row):
                 mines[y, x] = cell.isMine
+        for x, y in self.world.noFly:  # obstacles: walk-blocked or hidden ground both count as mines (decision D2)
+            mines[y, x] = True
         eight = self.sensing["eightWay"]
         width, path = clearance.widest_path(clearance.distance_to_mines(mines, eight), clearance.start_cell(self.world.width, self.world.height), eight)
         return {"width": width, "path": path}
@@ -195,7 +209,7 @@ class Simulation:
             self.world.set_cell(x, y, isMine=True)
 
     def _uniform_mines(self, rng):
-        spawnCells = {d.position for d in self.drones}
+        spawnCells = {d.position for d in self.drones} | self.world.noFly
         free = [(x, y) for y in range(CLEAR_ROWS, self.world.height - CLEAR_ROWS) for x in range(self.world.width)
                 if (x, y) not in spawnCells]
         return rng.sample(free, min(self.mine_count(), len(free)))
@@ -237,6 +251,92 @@ class Simulation:
                     break
         return mines
 
+    def obstacle_setting(self, name):
+        return self.obstacles.get(name, OBSTACLES[name])
+
+    def place_obstacles(self):
+        """Places trees and / or clutter on the real map (seeded on their own stream, so the mine layout's luck is untouched).
+
+        Spawn cells and the clear rows at each end stay free. Free cells that drones could not reach (pockets closed in
+        by obstacles) are filled in, so every cell not an obstacle can be flown to and read; a layout that cuts the
+        field in two is drawn again.
+        """
+        kind = self.obstacle_setting("kind")
+        if kind in (None, "none"):
+            return
+        width, height = self.world.width, self.world.height
+        rng = random.Random(f"obstacles,{self.seed}")
+        spawnCells = {d.position for d in self.drones}
+        for _ in range(PLACE_TRIES):
+            noFly, noWalk = set(), set()
+            if kind in ("trees", "both"):
+                r, t = self.obstacle_setting("canopyR"), self.obstacle_setting("trunkR")
+                for _ in range(self.obstacle_setting("trees")):
+                    tx, ty = rng.randrange(width), rng.randint(CLEAR_ROWS + r, height - 1 - CLEAR_ROWS - r)
+                    for y in range(ty - r, ty + r + 1):
+                        for x in range(max(0, tx - r), min(width, tx + r + 1)):
+                            noFly.add((x, y))
+                            if max(abs(x - tx), abs(y - ty)) <= t:
+                                noWalk.add((x, y))
+            if kind in ("clutter", "both"):
+                clutter = self._clutter(rng, spawnCells)
+                noFly |= clutter
+                noWalk |= clutter
+            noFly -= spawnCells
+            # flight-reachable cells from the spawns (4-way, as drones may not cut obstacle corners)
+            reach, stack = set(spawnCells), list(spawnCells)
+            while stack:
+                x, y = stack.pop()
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    n = (x + dx, y + dy)
+                    if 0 <= n[0] < width and 0 <= n[1] < height and n not in noFly and n not in reach:
+                        reach.add(n)
+                        stack.append(n)
+            if any((x, 0) in reach for x in range(width)):
+                pockets = {(x, y) for y in range(height) for x in range(width)} - reach - noFly
+                noFly |= pockets
+                noWalk |= pockets
+                break
+        self.world.noFly, self.world.noWalk = noFly, noWalk & noFly
+
+    def _clutter(self, rng, spawnCells):
+        """PathPlanning's clustered obstacles: `rounds` rounds, cells next to earlier clutter `clusterWeight` times likelier."""
+        free = [(x, y) for y in range(CLEAR_ROWS, self.world.height - CLEAR_ROWS) for x in range(self.world.width) if (x, y) not in spawnCells]
+        total = min(round(self.obstacle_setting("rate") * len(free)), len(free))
+        rounds, heavy = self.obstacle_setting("rounds"), self.obstacle_setting("clusterWeight")
+        clutter = set()
+        for turn in range(rounds):
+            count = total // rounds + (1 if turn < total % rounds else 0)
+            candidates = [c for c in free if c not in clutter]
+
+            def weight(cell):
+                return heavy if any((cell[0] + dx, cell[1] + dy) in clutter for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) else 1
+            scored = sorted(candidates, key=lambda cell: rng.random() ** (1 / weight(cell)), reverse=True)
+            clutter.update(scored[:count])
+        return clutter
+
+    def sense_obstacles(self):
+        """Drones see obstacles within obsSight cells. A newly seen one joins the live map's noFly set and, since its
+        ground can't be read (or walked), the known mines (decision D2: it counts as a mine in both bounds)."""
+        truth = self.world.noFly
+        if not truth:
+            return
+        known, r = self.liveMap.noFly, self.obstacle_setting("obsSight")
+        new = False
+        for drone in self.drones:
+            px, py = drone.position
+            for y in range(py - r, py + r + 1):
+                for x in range(px - r, px + r + 1):
+                    if (x, y) in truth and (x, y) not in known:
+                        known.add((x, y))
+                        if (x, y) in self.world.noWalk:
+                            self.liveMap.noWalk.add((x, y))
+                        self.knownMines.add((x, y))
+                        self.liveMap.set_cell(x, y, isMine=True)
+                        new = True
+        if new:
+            self.liveMap.obstacleVersion += 1
+
     def record_visits(self):
         """Notes on the live map which drones have flown over each cell."""
         for drone in self.drones:
@@ -247,6 +347,7 @@ class Simulation:
                 self.liveMap.touch()
 
     def sense(self):
+        self.sense_obstacles()
         for drone in self.drones:
             drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"])
 
@@ -300,13 +401,16 @@ class Simulation:
     def _snapshot(self):
         """Everything step_back() needs to undo a tick. Hand-copied because a generic deep copy is too slow per tick."""
         cells = [[(c.droneAllocationIndex, c.searched, c.isMine, tuple(c.visitedBy), c.looks) for c in row] for row in self.liveMap.cells]
-        return cells, set(self.knownMines), dict(self.cellPasses), [drone.clone() for drone in self.drones], self.planner.get_state()
+        obstacles = (set(self.liveMap.noFly), set(self.liveMap.noWalk), self.liveMap.obstacleVersion)
+        return cells, set(self.knownMines), dict(self.cellPasses), [drone.clone() for drone in self.drones], self.planner.get_state(), obstacles
 
     def step_back(self):
         """Undoes the last tick. Needs keepHistory=True. Returns False if there is nothing to undo."""
         if not self.history:
             return False
-        cells, self.knownMines, self.cellPasses, self.drones, plannerState = self.history.pop()
+        cells, self.knownMines, self.cellPasses, self.drones, plannerState, obstacles = self.history.pop()
+        self.liveMap.noFly, self.liveMap.noWalk, _ = obstacles
+        self.liveMap.obstacleVersion += 1  # cached flight distances must refresh
         for row, savedRow in zip(self.liveMap.cells, cells):
             for cell, (allocation, searched, isMine, visitedBy, looks) in zip(row, savedRow):
                 cell.droneAllocationIndex, cell.searched, cell.isMine, cell.visitedBy, cell.looks = allocation, searched, isMine, list(visitedBy), looks
@@ -322,8 +426,11 @@ class Simulation:
     def diagnostics(self):
         """How the run's drone-ticks were spent, readings taken and wasted, and planner replans."""
         ticks = {k: sum(d.ticks[k] for d in self.drones) for k in self.drones[0].ticks}
-        return {"droneTicks": ticks, "reads": sum(d.reads for d in self.drones), "wastedReads": sum(d.wasted for d in self.drones),
-                "replans": getattr(self.planner, "replans", 0), "cellsLooked": self.searched_count()}
+        out = {"droneTicks": ticks, "reads": sum(d.reads for d in self.drones), "wastedReads": sum(d.wasted for d in self.drones),
+               "replans": getattr(self.planner, "replans", 0), "cellsLooked": self.searched_count()}
+        if self.world.noFly:
+            out["obstacleCells"], out["obstaclesSeen"] = len(self.world.noFly), len(self.liveMap.noFly)
+        return out
 
     def searched_count(self):
         return sum(cell.searched for row in self.liveMap.cells for cell in row)
