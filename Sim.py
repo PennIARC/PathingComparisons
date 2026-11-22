@@ -26,6 +26,7 @@ SENSING = {           # how drones sense and move; these defaults are the origin
     "passesNeeded": 1,   # clean readings (one per pass) every cell in the final path's band needs before the path can be declared
     "scanSlow": 1,       # ticks per cell while scanning; above 1, drones travel blind at 1 tick per cell between scan legs
     "eightWay": False,   # drones and the person move 8 ways (diagonals cost sqrt(2)) and clearance is Chebyshev
+    "sight": 1,          # footprint radius: a drone reads the (2 * sight + 1) square around it
 }
 ARTIFACT_SENSING = {"hitRate": 0.9, "passesNeeded": 2, "scanSlow": 2, "eightWay": True}  # the Claude artifact's model
 LINE_SPACING = 4     # lines: fewest rows between two horizontal lines, so a gap is always reachable from the next one
@@ -34,8 +35,9 @@ PLACE_TRIES = 200    # lines: attempts to fit each line before giving up on it
 
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
-                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None, sensing=None):
+                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None, sensing=None, spawn="adjacent"):
         self.numDrones = numDrones
+        self.spawn = spawn  # Drones.SPAWNS: where the drones start on the bottom row
         self.sensing = {**SENSING, **(sensing or {})}  # see SENSING
         self.mapKind = mapKind  # one of MAP_KINDS
         self.mapParams = {**MAP_PARAMS, **(mapParams or {})}
@@ -61,7 +63,7 @@ class Simulation:
         self.liveMap = Grid(*self.size)  # what the drones know so far, plus which drone each cell is assigned to
         self.knownMines = set()  # (x, y) mine cells seen so far, shared by every drone
         self.cellPasses = {}         # (cell, cell) -> times any drone has flown between them, shared by every drone
-        self.drones = spawn_drones(self.world, self.knownMines, self.cellPasses, self.numDrones)
+        self.drones = spawn_drones(self.world, self.knownMines, self.cellPasses, self.numDrones, self.spawn, self.sensing["sight"])
         self.planner = self._new_planner()
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
@@ -75,9 +77,10 @@ class Simulation:
     def _new_planner(self):
         planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
-        planner.passesNeeded, planner.scanSlow, planner.eightWay = (self.sensing[k] for k in ("passesNeeded", "scanSlow", "eightWay"))
+        planner.passesNeeded, planner.scanSlow, planner.eightWay, planner.sight = (
+            self.sensing[k] for k in ("passesNeeded", "scanSlow", "eightWay", "sight"))
         for name, value in self.algSettings.items():
-            if name in getattr(planner, "SETTINGS", {}):
+            if name.isupper() and hasattr(planner, name):  # SETTINGS, or a tuning constant such as CANDIDATES
                 setattr(planner, name, value)
         return planner
 
@@ -228,7 +231,7 @@ class Simulation:
 
     def sense(self):
         for drone in self.drones:
-            drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed)
+            drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"])
 
     def finished(self):
         return self.planner.done
@@ -252,10 +255,14 @@ class Simulation:
         moving = self.planner.resolve_moves()
         for drone in self.drones:
             if drone in moving:
+                drone.ticks["scan" if drone.scanning and self.sensing["scanSlow"] > 1 else "travel"] += 1
                 drone.clock -= self.step_cost(drone)
                 drone.advance()
             elif drone.route and not drone.turning and drone.ready:
+                drone.ticks["wait"] += 1
                 drone.wait()
+            else:
+                drone.ticks["turn" if drone.turning else "charge" if drone.route else "idle"] += 1
         self.record_visits()
         self.sense()
         self.tick += 1
@@ -291,6 +298,12 @@ class Simulation:
         self.tick -= 1
         self.version += 1
         return True
+
+    def diagnostics(self):
+        """How the run's drone-ticks were spent, readings taken and wasted, and planner replans."""
+        ticks = {k: sum(d.ticks[k] for d in self.drones) for k in self.drones[0].ticks}
+        return {"droneTicks": ticks, "reads": sum(d.reads for d in self.drones), "wastedReads": sum(d.wasted for d in self.drones),
+                "replans": getattr(self.planner, "replans", 0), "cellsLooked": self.searched_count()}
 
     def searched_count(self):
         return sum(cell.searched for row in self.liveMap.cells for cell in row)

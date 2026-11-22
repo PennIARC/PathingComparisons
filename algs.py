@@ -46,6 +46,8 @@ class BasePlanner:
         self.passesNeeded = 1  # clean readings each cell of the declared path's band needs; set by the sim
         self.scanSlow = 1      # ticks per cell while scanning; above 1, travel between scan legs is blind; set by the sim
         self.eightWay = False  # 8-way moves and Chebyshev clearance; set by the sim
+        self.sight = 1         # footprint radius of every drone; set by the sim
+        self.replans = 0       # times the planner re-picked its target, for diagnostics
         self.done = False
         self.result = None
         self.path = []      # the path the planner currently has in mind, for the visualizer
@@ -253,6 +255,8 @@ class Inflate(BasePlanner):
                nothing left on its own side helps anywhere at full weight.
     SIDE_MODE  what the sides are: "path" takes a cell's side against the path cell nearest it,
                facing along the path; "map" splits the field at its middle column.
+    LEVEL      which level to test next between Lexp + 1 and Kopt: "bisect" (the artifact's default,
+               the middle), "top" (Kopt first: optimistic) or "bottom" (Lexp + 1: cautious).
     EXPLORE    only matters when cells need more than one clean pass (passesNeeded > 1):
                "one"  one clean pass counts a cell as clear while bisecting levels; once the
                       width is settled, only the final path's band is re-flown to passesNeeded
@@ -272,6 +276,7 @@ class Inflate(BasePlanner):
     SIDE_WEIGHT = None
     SIDE_MODE = "path"
     EXPLORE = "one"
+    LEVEL = "bisect"
     SETTINGS = {
         "SCORE": ("artifact", "travel"),
         "SHARE": ("greedy", "global", "finish", "slabs", "zones", "blocks", "halves"),
@@ -279,6 +284,7 @@ class Inflate(BasePlanner):
         "SIDE_WEIGHT": (None, 0.0, 0.05, 0.1, 0.2, 0.25, 0.5),
         "SIDE_MODE": ("path", "map"),
         "EXPLORE": ("one", "all"),
+        "LEVEL": ("bisect", "top", "bottom"),
     }
     # For the visualizer: setting -> (title, what it does, {option: (shown as, what that option does)})
     SETTING_HELP = {
@@ -316,6 +322,11 @@ class Inflate(BasePlanner):
             "one": ("one", "One pass while testing levels, then re-fly only the final path's band."),
             "all": ("all", "Every band tested gets the full number of passes."),
         }),
+        "LEVEL": ("level", "Which clearance to test next, between the widest proven and the widest still possible.", {
+            "bisect": ("bisect", "The middle of the range, halving it each time."),
+            "top": ("top", "The widest still possible, hoping it holds."),
+            "bottom": ("bottom", "One above the widest proven, climbing step by step."),
+        }),
     }
 
     def __init__(self, grid, drones, mines):
@@ -350,6 +361,7 @@ class Inflate(BasePlanner):
     def decide(self):
         """Re-picks the level to explore and its path, or declares the answer."""
         self.mineCount = len(self.mines)
+        self.replans += 1
         optimistic = self.optimistic_dist()
         eight = self.eightWay
         self.Kopt = self.capped(clearance.max_width(optimistic, self.start, eight))
@@ -365,7 +377,7 @@ class Inflate(BasePlanner):
                     break
                 self.finish(self.Kopt)
                 return
-            k = math.ceil((self.Lexp + 1 + self.Kopt) / 2)  # the artifact's default "bisect" level policy
+            k = {"top": self.Kopt, "bottom": self.Lexp + 1}.get(self.LEVEL, math.ceil((self.Lexp + 1 + self.Kopt) / 2))
             keep = self.HOLD_PATH and self.path and k == self.k and all(optimistic[y, x] >= k for x, y in self.path)
             if not keep:
                 self.path = clearance.shortest_path(optimistic, k, self.start, eight)
@@ -658,7 +670,7 @@ class Inflate(BasePlanner):
                 x, y = start
                 seen, k, last = set(), 0, 0
                 while self.grid.in_bounds(x, y):
-                    gain = {(xx, yy) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)} & cells - seen - seenOnTrip
+                    gain = self.footprint(x, y) & cells - seen - seenOnTrip
                     if (x, y) == here and k == 0:
                         gain = set()  # cells around a drone that hasn't moved can't be read again
                     if gain:
@@ -683,13 +695,17 @@ class Inflate(BasePlanner):
                             "end": (start[0] + ux * last, start[1] + uy * last), "seen": seen | seenOnTrip}
         return best
 
+    def footprint(self, x, y):
+        r = self.sight
+        return {(xx, yy) for yy in range(y - r, y + r + 1) for xx in range(x - r, x + r + 1)}
+
     def seen_along(self, points, cells):
         """Cells of `cells` the drone sees flying straight from point to point."""
         seen = set()
         x, y = points[0]
         for tx, ty in points[1:]:
             while True:
-                seen |= {(xx, yy) for yy in (y - 1, y, y + 1) for xx in (x - 1, x, x + 1)} & cells
+                seen |= self.footprint(x, y) & cells
                 if (x, y) == (tx, ty):
                     break
                 x += (tx > x) - (tx < x)
@@ -709,7 +725,8 @@ class Sweeps:
 
     def build_lanes(self):
         width = self.grid.width
-        centres = sorted({min(cx, width - 2) for cx in range(1, width + 1, 3)})  # so the views tile the width
+        r = self.sight
+        centres = sorted({min(cx, width - 1 - r) for cx in range(r, width + r, 2 * r + 1)})  # so the views tile the width
         n = len(self.drones)
         self.lanes = {}  # drone index -> lane centres it sweeps
         for k, drone in enumerate(sorted(self.drones, key=lambda d: d.position[0])):

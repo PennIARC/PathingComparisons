@@ -79,6 +79,10 @@ class Drone:
         self.passId = 0         # goes up on each new pass: a change of heading, or the planner starting a new scan leg
         self.moves = 0          # steps taken so far
         self.lastRead = {}      # (x, y) -> (passId, moves) when this drone last read that cell
+        self.sight = SIGHT_RANGE  # footprint radius: the drone reads the (2 * sight + 1) square around it
+        self.reads = 0          # readings taken, for diagnostics
+        self.wasted = 0         # readings of cells that already had every pass they need
+        self.ticks = dict.fromkeys(("scan", "travel", "turn", "charge", "wait", "idle"), 0)  # how each tick was spent
 
     def clone(self):
         """A copy for the sim's undo history. The shared mine set and pass counts are re-linked by the sim."""
@@ -143,16 +147,17 @@ class Drone:
         self.blockedTicks += 1
 
     def visible_cells(self, grid):
-        """Cells within SIGHT_RANGE of the drone that are inside the grid."""
+        """Cells within the drone's sight radius that are inside the grid."""
         px, py = self.position
+        r = self.sight
         return [
             (x, y)
-            for y in range(py - SIGHT_RANGE, py + SIGHT_RANGE + 1)
-            for x in range(px - SIGHT_RANGE, px + SIGHT_RANGE + 1)
+            for y in range(py - r, py + r + 1)
+            for x in range(px - r, px + r + 1)
             if grid.in_bounds(x, y)
         ]
 
-    def sense(self, world, liveMap, hitRate=1.0, seed=0):
+    def sense(self, world, liveMap, hitRate=1.0, seed=0, passesNeeded=1):
         """Reads the cells around the drone and records the results on the live map.
 
         A drone reads each cell at most once per pass, and only after it has
@@ -171,6 +176,9 @@ class Drone:
             self.lastRead[(x, y)] = (self.passId, self.moves)
             self.seenCells.add((x, y))
             known = liveMap.cells[y][x]
+            self.reads += 1
+            if known.isMine or known.looks >= passesNeeded:
+                self.wasted += 1
             if known.isMine:
                 continue
             isMine = world.cells[y][x].isMine and (hitRate >= 1 or random.Random(f"{seed},{x},{y},{known.looks}").random() < hitRate)
@@ -258,11 +266,21 @@ class Drone:
         pygame.draw.circle(surface, self.color, self._cell_center(self.position, origin, tile_size), max(2, tile_size * 0.3))
 
 
-def spawn_drones(world, mines, passCounts, numDrones=NUM_DRONES):
-    """Drones side by side, one cell each, centred on the bottom row.
+SPAWNS = ("adjacent", "spread")
+
+
+def spawn_drones(world, mines, passCounts, numDrones=NUM_DRONES, spawn="adjacent", sight=SIGHT_RANGE):
+    """Drones on the bottom row: side by side in the middle ("adjacent"), or one per equal share of the width ("spread").
 
     `mines` (seen mine cells) and `passCounts` (flights between each pair of cells) are shared by all of them.
     """
-    first_x = (world.width - numDrones) // 2
     y = world.height - 1
-    return [Drone(i, DRONE_COLORS[i % len(DRONE_COLORS)], (first_x + i, y), mines, passCounts) for i in range(numDrones)]
+    if spawn == "spread":
+        xs = [int((i + 0.5) * world.width / numDrones) for i in range(numDrones)]
+    else:
+        first_x = (world.width - numDrones) // 2
+        xs = [first_x + i for i in range(numDrones)]
+    drones = [Drone(i, DRONE_COLORS[i % len(DRONE_COLORS)], (x, y), mines, passCounts) for i, x in enumerate(xs)]
+    for drone in drones:
+        drone.sight = sight
+    return drones

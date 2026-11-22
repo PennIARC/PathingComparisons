@@ -67,9 +67,9 @@ def step_ok(a, b, eight):
 
 
 def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings=None, sensing=None, mapKind="uniform", mapParams=None,
-            height=BENCH_HEIGHT):
+            height=BENCH_HEIGHT, numDrones=4, spawn="adjacent"):
     sim = Simulation(alg=alg, mineRate=rate, seed=seed, turnPenalty=turnPenalty, maxClearance=maxClearance, algSettings=settings,
-                     height=height, sensing=sensing, mapKind=mapKind, mapParams=mapParams)
+                     height=height, sensing=sensing, mapKind=mapKind, mapParams=mapParams, numDrones=numDrones, spawn=spawn)
     eight = sim.sensing["eightWay"]
     problems = []
     started = time.perf_counter()
@@ -96,6 +96,7 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
     problems += pathProblems
     length, bestLength = clearance.path_length(result["path"]), clearance.path_length(best["path"])
     return {
+        **sim.diagnostics(),
         "trueWidth": trueWidth,  # the declared path's real clearance; below "width" if a missed mine is in its band
         "seed": seed,
         "ticks": sim.tick,
