@@ -4,6 +4,8 @@
     .venv/bin/python3 benchmark.py 50 --algs bous     # 50 maps of each kind, one algorithm
     .venv/bin/python3 benchmark.py 10 --kinds dense   # only kinds whose name contains "dense"
     .venv/bin/python3 benchmark.py 10 --turn 2 --cap 20   # 2 extra ticks per 90 degree turn, no real clearance cap
+    .venv/bin/python3 benchmark.py 10 --artifact          # the Claude artifact's sensing and movement model
+    .venv/bin/python3 benchmark.py 10 --artifact --slow 1 # ... with one confounder switched back off
 
 Maps are 40 x BENCH_HEIGHT (75) cells, half the visualizer's length, to keep
 runs short. An algorithm is scored by ticks until it declares its path (lower is better).
@@ -25,7 +27,7 @@ import numpy as np
 
 import clearance
 from algs import ALGS
-from Sim import MAX_CLEARANCE, Simulation
+from Sim import ARTIFACT_SENSING, MAX_CLEARANCE, SENSING, Simulation
 
 TICK_LIMIT = 20000  # a run still going after this many ticks counts as stuck
 BENCH_HEIGHT = 75   # benchmark field length in cells: half the visualizer's 150, to keep runs short
@@ -38,25 +40,36 @@ MAP_KINDS = {
 
 
 def check_path(sim, result):
-    """Problems with the declared path, judged on the true map."""
+    """(problems with the declared path, its true clearance), judged on the true map.
+
+    With missed detections possible (hitRate < 1) a path claiming more clearance
+    than it has is an expected outcome, reported in the results, not a problem.
+    """
     path, k = result["path"], result["width"]
     if not path:
-        return [] if sim.optimal["width"] == 0 else ["declared no path, but one exists"]
+        return ([] if sim.optimal["width"] == 0 else ["declared no path, but one exists"]), 0
     problems = []
+    eight = sim.sensing["eightWay"]
     if path[0] != clearance.start_cell(sim.world.width, sim.world.height) or path[-1][1] != 0:
         problems.append("path does not run from the start to the top row")
-    if any(abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1 for a, b in zip(path, path[1:])):
-        problems.append("path is not a cardinal walk")
+    if any(not step_ok(a, b, eight) for a, b in zip(path, path[1:])):
+        problems.append("path is not a walk of single steps")
     mines = np.array([[cell.isMine for cell in row] for row in sim.world.cells])
-    actual = clearance.path_width(path, mines)
-    if actual < k:
+    actual = clearance.path_width(path, mines, eight)
+    if actual < k and sim.sensing["hitRate"] >= 1:
         problems.append(f"path claims clearance {k} but has {actual}")
-    return problems
+    return problems, actual
 
 
-def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings=None):
+def step_ok(a, b, eight):
+    dx, dy = abs(a[0] - b[0]), abs(a[1] - b[1])
+    return max(dx, dy) == 1 if eight else dx + dy == 1
+
+
+def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings=None, sensing=None):
     sim = Simulation(alg=alg, mineRate=rate, seed=seed, turnPenalty=turnPenalty, maxClearance=maxClearance, algSettings=settings,
-                     height=BENCH_HEIGHT)
+                     height=BENCH_HEIGHT, sensing=sensing)
+    eight = sim.sensing["eightWay"]
     problems = []
     started = time.perf_counter()
     while sim.tick < TICK_LIMIT:
@@ -67,7 +80,7 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
         if len(set(after)) != len(after):
             problems.append(f"tick {sim.tick}: two drones in one cell")
         for i, (a, b) in enumerate(zip(before, after)):
-            if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 1:
+            if a != b and not step_ok(a, b, eight):
                 problems.append(f"tick {sim.tick}: drone {i} jumped {a} -> {b}")
             for j in range(i + 1, len(after)):
                 if a != b and after[i] == before[j] and after[j] == before[i]:
@@ -78,10 +91,11 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
         problems.append(f"no answer after {sim.tick} ticks")
         return {"seed": seed, "ticks": sim.tick, "problems": problems}
     result, best = sim.planner.result, sim.optimal
-    problems += check_path(sim, result)
-    length = len(result["path"]) - 1 if result["path"] else None
-    bestLength = len(best["path"]) - 1 if best["path"] else None
+    pathProblems, trueWidth = check_path(sim, result)
+    problems += pathProblems
+    length, bestLength = clearance.path_length(result["path"]), clearance.path_length(best["path"])
     return {
+        "trueWidth": trueWidth,  # the declared path's real clearance; below "width" if a missed mine is in its band
         "seed": seed,
         "ticks": sim.tick,
         "width": result["width"],
@@ -103,9 +117,30 @@ def summary(results):
     optimal = [r for r in bestWidth if r["length"] == r["bestLength"]]
     extra = [r["length"] / r["bestLength"] - 1 for r in bestWidth if r["length"]]
     clean = sum(not r["problems"] for r in results)
+    overclaimed = sum(r.get("trueWidth", r["width"]) < r["width"] for r in done)
+    overMine = sum(r["width"] > 0 and r.get("trueWidth", 1) == 0 for r in done)
+    optimal = [r for r in bestWidth if abs(r["length"] - r["bestLength"]) < 1e-6]
     return (f"{clean}/{len(results)} clean | ticks avg {statistics.mean(ticks):6.0f} p90 {p90:5} | "
             f"best width {len(bestWidth)}/{len(done)} | fully optimal {len(optimal)}/{len(done)} | "
-            f"extra length {statistics.mean(extra) if extra else 0:5.1%} | {statistics.mean(r['seconds'] for r in done):.1f} s/run")
+            f"extra length {statistics.mean(extra) if extra else 0:5.1%} | overclaimed {overclaimed} | over a mine {overMine} | "
+            f"{statistics.mean(r['seconds'] for r in done):.1f} s/run")
+
+
+def add_sensing_args(parser):
+    """Command-line flags for Sim.SENSING; sensing_from(args) turns them into the sim's `sensing` dict."""
+    parser.add_argument("--artifact", action="store_true", help="start from the Claude artifact's model (Sim.ARTIFACT_SENSING)")
+    parser.add_argument("--hit", type=float, help="chance a reading detects a mine")
+    parser.add_argument("--passes", type=int, help="clean passes every cell of the declared band needs")
+    parser.add_argument("--slow", type=int, help="ticks per cell while scanning (above 1, travel is blind)")
+    parser.add_argument("--eight", type=int, choices=(0, 1), help="8-way moves and Chebyshev clearance")
+
+
+def sensing_from(args):
+    sensing = dict(ARTIFACT_SENSING if args.artifact else SENSING)
+    for flag, name, kind in (("hit", "hitRate", float), ("passes", "passesNeeded", int), ("slow", "scanSlow", int), ("eight", "eightWay", bool)):
+        if getattr(args, flag) is not None:
+            sensing[name] = kind(getattr(args, flag))
+    return sensing
 
 
 if __name__ == "__main__":
@@ -115,13 +150,16 @@ if __name__ == "__main__":
     parser.add_argument("--kinds", nargs="+", default=[], help="only kinds whose name contains one of these")
     parser.add_argument("--turn", type=int, default=0, help="extra ticks per 90 degree turn (0, 1 or 2)")
     parser.add_argument("--cap", type=int, default=MAX_CLEARANCE, help="widest clearance the algorithms aim for")
+    add_sensing_args(parser)
     args = parser.parse_args()
+    sensing = sensing_from(args)
+    print(f"sensing: {sensing}")
     allClean = True
     for name, rate in MAP_KINDS.items():
         if args.kinds and not any(k in name for k in args.kinds):
             continue
         for alg in args.algs:
-            results = [run_one(alg, rate, seed, args.turn, args.cap) for seed in range(args.count)]
+            results = [run_one(alg, rate, seed, args.turn, args.cap, sensing=sensing) for seed in range(args.count)]
             for r in results:
                 if r["problems"]:
                     print(f"  PROBLEM {alg} '{name}' seed {r['seed']}: " + "; ".join(r["problems"][:3]))

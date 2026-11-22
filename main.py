@@ -8,7 +8,7 @@ import time
 import pygame
 
 import panel
-from Sim import MAP_KINDS, Simulation
+from Sim import ARTIFACT_SENSING, MAP_KINDS, SENSING, Simulation
 import clearance
 from algs import ALGS, Inflate
 from palette import (BACKGROUND_COLOR, CURSOR_COLOR, DONE_PATH_COLOR, FPS_COLOR, MINE_COLOR, OPTIMAL_COLOR, PATH_COLOR, SEEN_COLOR,
@@ -41,10 +41,17 @@ MAP_HELP = {  # what each map kind does, shown under the map picker
     "lines": "Walls across the whole field, each with one gap in its middle third, plus short vertical walls.",
 }
 TURN_PENALTIES = (0, 1, 2)   # values the turn penalty's tabs offer
+SENSING_OPTIONS = {  # SENSING setting -> (title, tabs, what it does)
+    "hitRate": ("hit rate", (1.0, 0.9, 0.8), "Chance one reading spots a mine in the 3x3 under the drone. A miss reads as clear."),
+    "passesNeeded": ("passes", (1, 2, 3), "Clean passes every cell near the final path needs before it can be declared."),
+    "scanSlow": ("scan speed", (1, 2), "Ticks per cell while scanning. At 2, drones fly blind at full speed between scans."),
+    "eightWay": ("moves", (False, True), "4-way moves with diamond clearance, or 8-way with square clearance (diagonals cost 1.41)."),
+}
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
 ALG_HELP = {  # what each algorithm does, shown under the algorithm picker
     "inflate": "Tries ever wider paths and scans only the strip around the one it is testing.",
     "bous": "Sweeps the whole field in 3-cell lanes and stops as soon as the widest path is proven.",
+    "sweepband": "One full sweep, then Inflate flies only the best path's band until it has every pass it needs.",
 }
 HOLD_DELAY = 0.2           # seconds an arrow key or the Step / Back button must be held before it starts repeating
 TRAIL_SUPERSAMPLE = 2      # trails and drones are drawn this many times larger, then shrunk, to smooth their edges
@@ -59,11 +66,13 @@ def blend(base, over, opacity):
 
 # ---------------- Cell colours, one function per grid
 def drone_view_color(sim, x, y):
-    """Left grid: lighter where a drone has seen the cell, purple for mines the drones have found."""
+    """Left grid: lighter where a drone has seen the cell (half-lit until it has every pass it needs), purple for found mines."""
     cell = sim.liveMap.cells[y][x]
     if cell.isMine:
         return MINE_COLOR
-    return SEEN_COLOR if cell.searched else UNSEEN_COLOR
+    if cell.looks >= sim.sensing["passesNeeded"]:
+        return SEEN_COLOR
+    return blend(UNSEEN_COLOR, SEEN_COLOR, 0.5) if cell.looks else UNSEEN_COLOR
 
 
 _overlay_cache = {}
@@ -262,7 +271,7 @@ def benchmark_rows(results, sim, stopped):
     current = (sim.alg, {name: getattr(sim.planner, name) for name in Inflate.SETTINGS} if sim.alg == "inflate" else {})
 
     def is_current(config):
-        return config["alg"] == current[0] and (config["alg"] != "inflate" or config["settings"] == current[1])
+        return config["alg"] == current[0] and (config["alg"] != "inflate" or all(current[1].get(k) == v for k, v in config["settings"].items()))
 
     def load(config):
         def apply():
@@ -347,12 +356,13 @@ def main():
     parser.add_argument("--seed", type=int, help="mine layout every slider setting starts on (default 0)")
     parser.add_argument("--mines", type=float, help="share of cells that are mines, e.g. 0.2")
     parser.add_argument("--map", choices=MAP_KINDS, help="how mines are placed (default uniform)")
+    parser.add_argument("--artifact", action="store_true", help="start with the Claude artifact's sensing and movement model")
     parser.add_argument("--alg", choices=list(ALGS), help="search algorithm to start with (default inflate)")
     parser.add_argument("--turn", type=int, choices=TURN_PENALTIES, help="extra ticks per 90 degree turn (default 0)")
     parser.add_argument("--cap", type=int, help="widest clearance the algorithms aim for (default 5)")
     args = parser.parse_args()
     options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap,
-               "mapKind": args.map}
+               "mapKind": args.map, "sensing": ARTIFACT_SENSING if args.artifact else None}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
     grid_area = (screen_width - PANEL_W, screen_height)
     layout = {}
@@ -390,6 +400,20 @@ def main():
         if option:
             widgets.append(panel.Note(option, panel.OPTION_NOTE_COLOR))
         return widgets
+
+    def set_sensing(values):
+        sim.sensing.update(values)
+        sim.reset()
+
+    def sensing_setting(name):
+        """A described Choice over one of the sim's SENSING settings."""
+        title, options, what = SENSING_OPTIONS[name]
+        moves = {False: "4-way", True: "8-way"}
+
+        def shown(value):
+            return moves[value] if name == "eightWay" else str(value)
+        return described(panel.Choice(lambda: f"{title}: {shown(sim.sensing[name])}", list(options), lambda: sim.sensing[name],
+                                      lambda value: stopped(sim.set_sensing)(name, value), shown), what)
 
     def map_slider(name, label, low, high, step, what):
         """A described Slider over one of the Simulation's mapParams."""
@@ -451,6 +475,12 @@ def main():
                 *map_slider("vLength", lambda v: f"length {v - 2}-{v + 3}", *V_LENGTHS, 1,
                             "Median length of a vertical line. Lengths run from 2 below it to 3 above."),
             ], visible=lambda: sim.mapKind == "lines"),
+        ], open=False),
+        panel.Section("Sensing", [
+            *described(panel.Row(panel.Button("Perfect", stopped(lambda: set_sensing(SENSING))),
+                                 panel.Button("Artifact", stopped(lambda: set_sensing(ARTIFACT_SENSING)))),
+                       "Perfect is this sim's original model. Artifact copies the Claude artifact: 90% hits, 2 passes, slow scans, 8-way moves."),
+            *[w for name in SENSING_OPTIONS for w in sensing_setting(name)],
         ], open=False),
         panel.Section("Algorithm", [
             *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(switch_alg)),
