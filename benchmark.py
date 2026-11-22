@@ -64,7 +64,7 @@ def check_path(sim, result):
         for x, y in sim.world.noFly:
             mines[y, x] = True
     actual = clearance.path_width(path, mines, eight)
-    if actual < k and sim.sensing["hitRate"] >= 1 and not (sim.detector and sim.detector.misses_possible()):
+    if actual < k and sim.sensing["hitRate"] >= 1 and not (sim.detector and sim.detector.misses_possible()) and not sim.drift:
         problems.append(f"path claims clearance {k} but has {actual}")
     return problems, actual
 

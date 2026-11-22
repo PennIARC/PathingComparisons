@@ -86,6 +86,8 @@ class Drone:
         self.reads = 0          # readings taken, for diagnostics
         self.wasted = 0         # readings of cells that already had every pass they need
         self.ticks = dict.fromkeys(("scan", "travel", "turn", "charge", "wait", "idle"), 0)  # how each tick was spent
+        self.outbox = None      # with limited comms (comms.py): readings (x, y, isMine) not yet reported to the planner
+        self.orderCount = 0     # jobs (legs, lane segments) a planner has handed this drone, so comms can tell a new order from progress
 
     def clone(self):
         """A copy for the sim's undo history. The shared mine set and pass counts are re-linked by the sim."""
@@ -168,7 +170,7 @@ class Drone:
             if grid.in_bounds(x, y)
         ]
 
-    def sense(self, world, liveMap, hitRate=1.0, seed=0, passesNeeded=1):
+    def sense(self, world, liveMap, hitRate=1.0, seed=0, passesNeeded=1, offset=None):
         """Reads the cells around the drone and records the results on the live map.
 
         A drone reads each cell at most once per pass, and only after it has
@@ -177,12 +179,19 @@ class Drone:
         detection is certain (there are no false alarms), and a miss reads as
         clear. Whether the n-th reading of a cell misses is fixed by (seed,
         cell, n), so every algorithm gets the same luck on the same map.
+
+        `offset` (drift, see comms.py): readings of the true cells are recorded
+        that many cells away, at the cell the drone believes it is reading.
         """
         if not self.scanning:
             return
         hidden = world.noFly  # ground under a canopy or clutter can never be read
-        for x, y in self.visible_cells(world):
-            if (x, y) in hidden:
+        ox, oy = offset or (0, 0)
+        for tx, ty in self.visible_cells(world):
+            if (tx, ty) in hidden:
+                continue
+            x, y = tx + ox, ty + oy
+            if offset and not world.in_bounds(x, y):
                 continue
             last = self.lastRead.get((x, y))
             if last and (last[0] == self.passId or last[1] == self.moves):
@@ -195,11 +204,13 @@ class Drone:
                 self.wasted += 1
             if known.isMine:
                 continue
-            isMine = world.cells[y][x].isMine and (hitRate >= 1 or random.Random(f"{seed},{x},{y},{known.looks}").random() < hitRate)
+            isMine = world.cells[ty][tx].isMine and (hitRate >= 1 or random.Random(f"{seed},{x},{y},{known.looks}").random() < hitRate)
             known.looks += 1
             if isMine:
                 self.mines.add((x, y))
             liveMap.set_cell(x, y, searched=True, isMine=isMine)
+            if self.outbox is not None:
+                self.outbox.append((x, y, isMine))
 
     # ---------------- Drawing. pygame is imported inside these so the rest of
     # this module works without it when the sim runs headless.

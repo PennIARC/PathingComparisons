@@ -7,6 +7,7 @@ import numpy as np
 from Drones import NUM_DRONES, spawn_drones
 from Grid import GRID_HEIGHT, GRID_WIDTH, Grid, MineSet
 import clearance
+import comms as commsmod
 import detection
 from algs import ALGS
 
@@ -55,7 +56,7 @@ class Simulation:
         self.disturb = dict(disturb or {})      # drone death and pauses, wind, spacing, launch stagger (robustness)
         self.detect = dict(detect or {})        # false positives, hard regions, footprint-edge hit rate, mine belief
         self.obstacles = dict(obstacles or {})  # trees / clutter that block flight, hide ground, block walking (see OBSTACLES)
-        self.comms = dict(comms or {})          # limited, unreliable links between drones and the planner; drift
+        self.comms = dict(comms or {})          # limited, unreliable links between drones and the planner; drift (see comms.py)
         self.spawn = spawn  # Drones.SPAWNS: where the drones start on the bottom row
         self.sensing = {**SENSING, **(sensing or {})}  # see SENSING
         detection.apply_altitude(self.sensing, self.detect)  # detect["altitude"] overrides sight and hitRate
@@ -85,6 +86,9 @@ class Simulation:
         self.cellPasses = {}         # (cell, cell) -> times any drone has flown between them, shared by every drone
         self.drones = spawn_drones(self.world, self.knownMines, self.cellPasses, self.numDrones, self.spawn, self.sensing["sight"])
         self.detector = detection.Detector(self.detect, self.sensing, self.seed, *self.size, clearance.start_cell(*self.size)) if self.detect else None
+        # comms.py: the planner's own view and the message queues (None: the planner reads the live map directly)
+        self.link = commsmod.Link(self) if commsmod.linked(self.comms) else None
+        self.drift = commsmod.Drift(self) if commsmod.drifting(self.comms) else None
         self.planner = self._new_planner()
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
@@ -93,11 +97,17 @@ class Simulation:
         self.optimal = self.compute_optimal()
         self.record_visits()
         self.sense()
-        self.planner.assign()
+        if self.link:
+            self.link.start()
+        else:
+            self.planner.assign()
         self.version += 1
 
     def _new_planner(self):
-        planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
+        if self.link:  # the planner sees only what has reached it
+            planner = ALGS[self.alg](self.link.plannerMap, self.link.proxies, self.link.plannerMines)
+        else:
+            planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
         planner.belief = bool(self.detector and self.detector.belief)  # looks = belief in clean-pass equivalents
         planner.passesNeeded, planner.scanSlow, planner.eightWay, planner.sight = (
@@ -105,6 +115,12 @@ class Simulation:
         for name, value in self.algSettings.items():
             if name.isupper() and hasattr(planner, name):  # SETTINGS, or a tuning constant such as CANDIDATES
                 setattr(planner, name, value)
+        if "margin" in self.comms:
+            planner.mineMargin = int(self.comms["margin"])
+        if "lanePitch" in self.comms:
+            planner.lanePitch = self.comms["lanePitch"]
+        if self.link and hasattr(planner, "STALL"):  # positions arrive late: don't drop a job just because no report came
+            planner.STALL += 2 * (self.link.period + self.link.latency)
         return planner
 
     def set_alg_setting(self, name, value):
@@ -354,10 +370,17 @@ class Simulation:
         self.sense_obstacles()
         if self.detector:
             for drone in self.drones:
-                self.detector.sense(drone, self.world, self.liveMap)
+                self.detector.sense(drone, self.world, self.liveMap, self.drift.offset[drone.index] if self.drift else None)
+            if self.link:
+                self.link.sync_obstacles()
             return
         for drone in self.drones:
-            drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"])
+            if self.drift:
+                drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"], self.drift.offset[drone.index])
+            else:
+                drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"])
+        if self.link:
+            self.link.sync_obstacles()
 
     def finished(self):
         return self.planner.done
@@ -378,7 +401,7 @@ class Simulation:
             elif not drone.turning:  # bank a tick towards the next step; it can't save up beyond one step
                 drone.clock = min(drone.clock + 1, self.step_cost(drone))
                 drone.ready = drone.clock >= self.step_cost(drone) - 1e-9
-        moving = self.planner.resolve_moves()
+        moving = self.link.pilot.resolve_moves() if self.link else self.planner.resolve_moves()
         for drone in self.drones:
             if drone in moving:
                 drone.ticks["scan" if drone.scanning and self.sensing["scanSlow"] > 1 else "travel"] += 1
@@ -393,9 +416,14 @@ class Simulation:
                 if not drone.route:
                     drone.stopped = True
         self.record_visits()
+        if self.drift:
+            self.drift.update()
         self.sense()
         self.tick += 1
-        self.planner.plan(self.tick)
+        if self.link:
+            self.link.exchange(self.tick)
+        else:
+            self.planner.plan(self.tick)
         self.version += 1
         return True
 

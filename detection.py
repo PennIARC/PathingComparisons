@@ -110,14 +110,22 @@ class Detector:
         """Belief that a cell is a mine (belief mode)."""
         return 1 / (1 + math.exp(-self.L.get(cell, self.L0)))
 
-    def sense(self, drone, world, liveMap):
-        """Drone.sense with this detection model: same once-per-pass rule, per-cell rates, and the belief if on."""
+    def sense(self, drone, world, liveMap, offset=None):
+        """Drone.sense with this detection model: same once-per-pass rule, per-cell rates, and the belief if on.
+
+        `offset` (drift): readings of the true cells are recorded that many cells away. With limited comms each
+        reading also goes into the drone's outbox as the cell's new state (looks, mine or not), since a belief can
+        move either way."""
         if not drone.scanning:
             return
         px, py = drone.position
+        ox, oy = offset or (0, 0)
         hidden = getattr(world, "noFly", ())  # ground under a canopy or clutter can never be read (obstacles)
-        for x, y in drone.visible_cells(world):
-            if (x, y) in hidden:
+        for tx, ty in drone.visible_cells(world):
+            if (tx, ty) in hidden:
+                continue
+            x, y = tx + ox, ty + oy
+            if offset and not world.in_bounds(x, y):
                 continue
             last = drone.lastRead.get((x, y))
             if last and (last[0] == drone.passId or last[1] == drone.moves):
@@ -128,9 +136,9 @@ class Detector:
             drone.reads += 1
             if known.isMine or known.looks >= self.passes:
                 drone.wasted += 1
-            edge = max(abs(x - px), abs(y - py)) == self.sight
-            hit, fp = self.rates((x, y), edge)
-            real = world.cells[y][x].isMine
+            edge = max(abs(tx - px), abs(ty - py)) == self.sight
+            hit, fp = self.rates((tx, ty), edge)
+            real = world.cells[ty][tx].isMine
             if not self.belief:  # a detection is certain and final, as in Drone.sense
                 if known.isMine:
                     continue
@@ -139,6 +147,8 @@ class Detector:
                 if isMine:
                     drone.mines.add((x, y))
                 liveMap.set_cell(x, y, searched=True, isMine=isMine)
+                if drone.outbox is not None:
+                    drone.outbox.append((x, y, isMine, known.looks))
                 continue
             n = self.reads.get((x, y), 0)
             self.reads[(x, y)] = n + 1
@@ -154,3 +164,5 @@ class Detector:
                 drone.mines.discard((x, y))
             looks = 0 if isMine else max(0, math.floor(self.passes * (self.L0 - L) / self.span + 1e-9))
             liveMap.set_cell(x, y, searched=True, isMine=isMine, looks=looks)
+            if drone.outbox is not None:
+                drone.outbox.append((x, y, isMine, looks))
