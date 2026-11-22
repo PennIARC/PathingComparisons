@@ -1,0 +1,19 @@
+runs read: 19118, failed or with problems: 2
+
+== part H: 54 worlds; mean / worst ratio to the per-map best; worlds won
+  bous        2.166 / 5.46   wins 0
+  inflate     1.127 / 2.39   wins 39
+  cuthunt     1.626 / 2.42   wins 0
+  prunesweep  1.402 / 2.55   wins 15
+
+== part T: 54 worlds; mean / worst ratio to the per-map best; worlds won
+  bous        1.616 / 3.88   wins 11
+  inflate     1.418 / 3.41   wins 14
+  cuthunt     1.710 / 3.47   wins 4
+  prunesweep  1.212 / 2.12   wins 25
+
+== part W: 10 worlds; mean / worst ratio to the per-map best; worlds won
+  bous        1.988 / 3.69   wins 0
+  inflate     1.637 / 4.07   wins 5
+  cuthunt     1.719 / 2.97   wins 0
+  prunesweep  1.338 / 1.76   wins 5

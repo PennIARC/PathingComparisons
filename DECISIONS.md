@@ -199,3 +199,16 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
 - Small effects: drone spacing, launch stagger, restart penalty alone, 1-2 trees. Pauses and drone death hurt bous most;
   prunesweep handles them best. Wind against the drones costs ~50% for everyone.
 - 8 real hangs in 8,282 runs (0.1%: bous with realistic edge detection, cuthunt with hard regions or wind).
+
+## Hybrids, turn cost and bad losses on the full field (btb-suite2-v1, 2026-11-22)
+
+19,118 runs on 40 x 150, 4 drones, best settings (Inflate with LEVEL top). Full output: results/ospool/analysis/suite2-v1.txt.
+- No turn cost, ideal comms (54 worlds x 50 seeds): tuned Inflate wins 39 of 54 worlds (mean 1.13x the per-map best),
+  prunesweep 15 (1.40x), cuthunt and bous none. The full-length field makes coverage costlier than the 75-row runs showed.
+- Best hybrid found: a static switch on the known sensor, prunesweep when passes x scan time is 1 (the cheap sensor),
+  tuned Inflate otherwise: 1.06x the per-map best on average, worst world 1.40x, close to the per-world oracle (1.04x / 1.22x).
+- Turn penalty 3 flips it: prunesweep wins 25 worlds (1.21x), Inflate 14 (1.42x, worst 3.41x); IARC score at 1200 ticks
+  prunesweep 71 vs Inflate 48.
+- Bad-loss worlds with 100 seeds: prunesweep's worst world is 1.76x the best; Inflate's 4.07x, bous's 3.69x.
+- Combined with suite3 (Inflate collapses under limited comms and turn cost, which the 2027 rules make likely),
+  prunesweep is the robust default; switch to Inflate only if comms are fast and turns cheap and the sensor needs 2+ passes.
