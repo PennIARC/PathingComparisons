@@ -61,8 +61,9 @@ error  = logs/job_$(Cluster)_$(Process).err
 request_cpus   = 1
 request_memory = 1GB
 request_disk   = 1GB
-# Exclude Montana's Tempest site: runFindings/README.md lesson 1. (No comment after a value: HTCondor parses it as part of the value.)
-requirements = (GLIDEIN_ResourceName =!= "MTState-Tempest-CE1")
+# Exclude Montana's Tempest site (runFindings/README.md lesson 1) and CPUs older than x86-64-v2: numpy 2.x crashed with
+# SIGILL (exit 132) on AMD Opteron 6172 slots in btb-morris-v2. No comment after a value: HTCondor parses it as part of it.
+requirements = (GLIDEIN_ResourceName =!= "MTState-Tempest-CE1") && (Microarch =?= "x86_64-v2" || Microarch =?= "x86_64-v3" || Microarch =?= "x86_64-v4")
 
 queue tag, index from {params}
 """

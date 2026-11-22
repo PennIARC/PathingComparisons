@@ -1,0 +1,336 @@
+runs read: 22070, failed or with problems: 77
+
+== log bous: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  passesNeeded       mu*  1.194  mu +1.194  sigma  0.402  n 60
+  scanSlow           mu*  1.074  mu +1.074  sigma  0.237  n 60
+  numDrones          mu*  0.914  mu -0.914  sigma  0.274  n 60
+  height             mu*  0.679  mu +0.679  sigma  0.079  n 60
+  sight              mu*  0.548  mu -0.548  sigma  0.110  n 60
+  mapKind            mu*  0.182  mu +0.029  sigma  0.245  n 60
+  cap                mu*  0.079  mu +0.079  sigma  0.280  n 60
+  spawn              mu*  0.070  mu +0.017  sigma  0.103  n 60
+  hitRate            mu*  0.068  mu -0.031  sigma  0.114  n 60
+  eightWay           mu*  0.048  mu +0.008  sigma  0.098  n 60
+  rate               mu*  0.036  mu -0.023  sigma  0.083  n 60
+  turn               mu*  0.019  mu +0.019  sigma  0.010  n 60
+
+== blind travel bous: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  scanSlow           mu*  0.020  mu +0.014  sigma  0.021  n 60
+  height             mu*  0.007  mu -0.007  sigma  0.006  n 60
+  passesNeeded       mu*  0.006  mu -0.006  sigma  0.008  n 60
+  numDrones          mu*  0.005  mu -0.003  sigma  0.007  n 60
+  sight              mu*  0.004  mu +0.004  sigma  0.004  n 60
+  spawn              mu*  0.003  mu -0.002  sigma  0.005  n 60
+  mapKind            mu*  0.001  mu -0.000  sigma  0.001  n 60
+  hitRate            mu*  0.000  mu +0.000  sigma  0.001  n 60
+  cap                mu*  0.000  mu -0.000  sigma  0.002  n 60
+  eightWay           mu*  0.000  mu +0.000  sigma  0.001  n 60
+  rate               mu*  0.000  mu +0.000  sigma  0.001  n 60
+  turn               mu*  0.000  mu -0.000  sigma  0.000  n 60
+
+== wasted reads bous: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  numDrones          mu*  0.142  mu +0.084  sigma  0.209  n 60
+  passesNeeded       mu*  0.102  mu +0.058  sigma  0.146  n 60
+  sight              mu*  0.042  mu -0.008  sigma  0.058  n 60
+  mapKind            mu*  0.041  mu +0.020  sigma  0.072  n 60
+  height             mu*  0.030  mu -0.025  sigma  0.023  n 60
+  spawn              mu*  0.018  mu -0.005  sigma  0.036  n 60
+  hitRate            mu*  0.017  mu -0.012  sigma  0.041  n 60
+  scanSlow           mu*  0.017  mu -0.014  sigma  0.020  n 60
+  rate               mu*  0.007  mu -0.002  sigma  0.022  n 60
+  eightWay           mu*  0.006  mu +0.001  sigma  0.012  n 60
+  cap                mu*  0.002  mu +0.001  sigma  0.011  n 60
+  turn               mu*  0.000  mu -0.000  sigma  0.000  n 60
+
+== log inflate: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  height             mu*  0.590  mu +0.590  sigma  0.258  n 60
+  scanSlow           mu*  0.533  mu +0.519  sigma  0.364  n 59
+  mapKind            mu*  0.499  mu -0.205  sigma  0.605  n 60
+  numDrones          mu*  0.469  mu -0.445  sigma  0.302  n 60
+  inf.SHARE          mu*  0.415  mu -0.154  sigma  0.566  n 59
+  sight              mu*  0.334  mu -0.332  sigma  0.111  n 60
+  inf.LEVEL          mu*  0.308  mu +0.182  sigma  0.345  n 60
+  passesNeeded       mu*  0.295  mu +0.255  sigma  0.250  n 60
+  turn               mu*  0.274  mu +0.273  sigma  0.160  n 60
+  hitRate            mu*  0.151  mu +0.033  sigma  0.186  n 60
+  inf.CANDIDATES     mu*  0.149  mu +0.063  sigma  0.195  n 59
+  inf.SIDE_WEIGHT    mu*  0.147  mu +0.056  sigma  0.239  n 60
+  eightWay           mu*  0.140  mu -0.084  sigma  0.150  n 60
+  inf.SCORE          mu*  0.124  mu +0.035  sigma  0.164  n 60
+  cap                mu*  0.119  mu +0.039  sigma  0.206  n 60
+  inf.EXPLORE        mu*  0.099  mu -0.071  sigma  0.139  n 60
+  spawn              mu*  0.066  mu -0.006  sigma  0.085  n 59
+  rate               mu*  0.064  mu +0.030  sigma  0.147  n 60
+  inf.SIDE_MODE      mu*  0.060  mu -0.013  sigma  0.094  n 60
+  inf.LEG_GAP        mu*  0.054  mu -0.000  sigma  0.088  n 60
+
+== blind travel inflate: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  scanSlow           mu*  0.409  mu +0.214  sigma  0.567  n 59
+  eightWay           mu*  0.255  mu +0.189  sigma  0.345  n 60
+  inf.SHARE          mu*  0.167  mu +0.107  sigma  0.243  n 59
+  inf.SCORE          mu*  0.163  mu -0.153  sigma  0.137  n 60
+  turn               mu*  0.118  mu -0.118  sigma  0.091  n 60
+  numDrones          mu*  0.097  mu -0.038  sigma  0.116  n 60
+  mapKind            mu*  0.081  mu +0.041  sigma  0.107  n 60
+  sight              mu*  0.048  mu +0.032  sigma  0.049  n 60
+  passesNeeded       mu*  0.047  mu -0.029  sigma  0.057  n 60
+  height             mu*  0.046  mu +0.008  sigma  0.057  n 60
+  inf.EXPLORE        mu*  0.037  mu -0.017  sigma  0.054  n 60
+  inf.LEVEL          mu*  0.037  mu -0.000  sigma  0.058  n 60
+  inf.SIDE_WEIGHT    mu*  0.032  mu -0.012  sigma  0.066  n 60
+  hitRate            mu*  0.030  mu -0.001  sigma  0.042  n 60
+  inf.CANDIDATES     mu*  0.029  mu +0.015  sigma  0.038  n 59
+  cap                mu*  0.026  mu -0.001  sigma  0.040  n 60
+  spawn              mu*  0.019  mu -0.006  sigma  0.026  n 59
+  rate               mu*  0.018  mu +0.017  sigma  0.045  n 60
+  inf.SIDE_MODE      mu*  0.016  mu +0.001  sigma  0.024  n 60
+  inf.LEG_GAP        mu*  0.015  mu -0.008  sigma  0.022  n 60
+
+== wasted reads inflate: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  scanSlow           mu*  0.299  mu -0.283  sigma  0.296  n 59
+  passesNeeded       mu*  0.217  mu -0.216  sigma  0.111  n 60
+  eightWay           mu*  0.088  mu -0.084  sigma  0.055  n 60
+  mapKind            mu*  0.082  mu -0.029  sigma  0.104  n 60
+  inf.SHARE          mu*  0.077  mu -0.001  sigma  0.121  n 59
+  sight              mu*  0.070  mu +0.069  sigma  0.043  n 60
+  inf.EXPLORE        mu*  0.052  mu +0.042  sigma  0.063  n 60
+  numDrones          mu*  0.051  mu +0.021  sigma  0.080  n 60
+  inf.LEVEL          mu*  0.048  mu +0.015  sigma  0.066  n 60
+  inf.SCORE          mu*  0.046  mu -0.031  sigma  0.067  n 60
+  inf.CANDIDATES     mu*  0.031  mu -0.025  sigma  0.039  n 59
+  height             mu*  0.028  mu -0.027  sigma  0.024  n 60
+  inf.SIDE_WEIGHT    mu*  0.025  mu +0.002  sigma  0.049  n 60
+  hitRate            mu*  0.025  mu +0.000  sigma  0.032  n 60
+  turn               mu*  0.021  mu -0.006  sigma  0.027  n 60
+  cap                mu*  0.019  mu -0.001  sigma  0.027  n 60
+  spawn              mu*  0.017  mu -0.012  sigma  0.021  n 59
+  inf.SIDE_MODE      mu*  0.014  mu -0.002  sigma  0.025  n 60
+  rate               mu*  0.013  mu -0.006  sigma  0.029  n 60
+  inf.LEG_GAP        mu*  0.008  mu +0.001  sigma  0.011  n 60
+
+== log prunesweep: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  scanSlow           mu*  0.961  mu +0.961  sigma  0.238  n 60
+  numDrones          mu*  0.890  mu -0.839  sigma  0.397  n 60
+  passesNeeded       mu*  0.691  mu +0.691  sigma  0.406  n 60
+  height             mu*  0.681  mu +0.681  sigma  0.094  n 60
+  ps.FOCUS           mu*  0.303  mu -0.283  sigma  0.286  n 60
+  mapKind            mu*  0.247  mu +0.100  sigma  0.331  n 60
+  sight              mu*  0.153  mu -0.123  sigma  0.128  n 60
+  cap                mu*  0.149  mu +0.085  sigma  0.263  n 60
+  ps.PASSES          mu*  0.140  mu +0.128  sigma  0.192  n 60
+  hitRate            mu*  0.118  mu +0.009  sigma  0.156  n 60
+  eightWay           mu*  0.104  mu -0.025  sigma  0.141  n 60
+  turn               mu*  0.087  mu +0.086  sigma  0.083  n 60
+  spawn              mu*  0.070  mu +0.028  sigma  0.138  n 60
+  ps.ASSIGN          mu*  0.068  mu +0.018  sigma  0.084  n 60
+  rate               mu*  0.063  mu +0.020  sigma  0.149  n 60
+  ps.GAP             mu*  0.060  mu -0.001  sigma  0.122  n 60
+  ps.GROUP_PENALTY   mu*  0.043  mu +0.025  sigma  0.108  n 60
+  ps.OVERLAP         mu*  0.019  mu +0.019  sigma  0.056  n 60
+
+== blind travel prunesweep: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  scanSlow           mu*  0.448  mu -0.333  sigma  0.635  n 60
+  eightWay           mu*  0.288  mu +0.268  sigma  0.417  n 60
+  ps.FOCUS           mu*  0.050  mu +0.038  sigma  0.051  n 60
+  passesNeeded       mu*  0.045  mu +0.027  sigma  0.063  n 60
+  numDrones          mu*  0.042  mu +0.011  sigma  0.059  n 60
+  ps.PASSES          mu*  0.027  mu -0.005  sigma  0.055  n 60
+  height             mu*  0.025  mu -0.012  sigma  0.028  n 60
+  mapKind            mu*  0.023  mu +0.005  sigma  0.039  n 60
+  cap                mu*  0.018  mu +0.001  sigma  0.026  n 60
+  hitRate            mu*  0.015  mu +0.003  sigma  0.022  n 60
+  ps.ASSIGN          mu*  0.014  mu +0.008  sigma  0.018  n 60
+  turn               mu*  0.014  mu -0.012  sigma  0.019  n 60
+  sight              mu*  0.013  mu +0.002  sigma  0.019  n 60
+  ps.GAP             mu*  0.011  mu -0.009  sigma  0.017  n 60
+  spawn              mu*  0.010  mu -0.002  sigma  0.014  n 60
+  ps.GROUP_PENALTY   mu*  0.007  mu -0.001  sigma  0.018  n 60
+  rate               mu*  0.006  mu +0.004  sigma  0.014  n 60
+  ps.OVERLAP         mu*  0.001  mu -0.001  sigma  0.004  n 60
+
+== wasted reads prunesweep: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  sight              mu*  0.237  mu +0.237  sigma  0.095  n 60
+  scanSlow           mu*  0.136  mu -0.134  sigma  0.135  n 60
+  passesNeeded       mu*  0.121  mu -0.099  sigma  0.165  n 60
+  ps.FOCUS           mu*  0.063  mu -0.005  sigma  0.084  n 60
+  eightWay           mu*  0.053  mu -0.050  sigma  0.045  n 60
+  mapKind            mu*  0.050  mu -0.009  sigma  0.068  n 60
+  ps.PASSES          mu*  0.048  mu +0.041  sigma  0.076  n 60
+  numDrones          mu*  0.039  mu +0.014  sigma  0.050  n 60
+  height             mu*  0.037  mu -0.032  sigma  0.027  n 60
+  cap                mu*  0.030  mu +0.003  sigma  0.053  n 60
+  ps.ASSIGN          mu*  0.024  mu -0.012  sigma  0.030  n 60
+  hitRate            mu*  0.024  mu -0.001  sigma  0.035  n 60
+  ps.GAP             mu*  0.017  mu -0.007  sigma  0.031  n 60
+  spawn              mu*  0.015  mu -0.000  sigma  0.025  n 60
+  rate               mu*  0.010  mu -0.001  sigma  0.026  n 60
+  turn               mu*  0.009  mu -0.002  sigma  0.015  n 60
+  ps.GROUP_PENALTY   mu*  0.006  mu +0.001  sigma  0.013  n 60
+  ps.OVERLAP         mu*  0.001  mu +0.000  sigma  0.004  n 60
+
+== log cuthunt: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  mapKind            mu*  0.625  mu -0.434  sigma  0.746  n 60
+  height             mu*  0.611  mu +0.611  sigma  0.233  n 60
+  scanSlow           mu*  0.571  mu +0.552  sigma  0.395  n 60
+  numDrones          mu*  0.517  mu -0.495  sigma  0.332  n 60
+  passesNeeded       mu*  0.344  mu +0.337  sigma  0.244  n 60
+  sight              mu*  0.337  mu -0.335  sigma  0.129  n 60
+  inf.SHARE          mu*  0.302  mu -0.021  sigma  0.450  n 60
+  turn               mu*  0.295  mu +0.288  sigma  0.172  n 60
+  inf.LEVEL          mu*  0.276  mu +0.196  sigma  0.347  n 60
+  cap                mu*  0.215  mu +0.017  sigma  0.297  n 60
+  hitRate            mu*  0.166  mu +0.028  sigma  0.218  n 60
+  ch.MAX_MINES       mu*  0.165  mu -0.052  sigma  0.225  n 60
+  eightWay           mu*  0.162  mu -0.078  sigma  0.189  n 60
+  inf.SCORE          mu*  0.157  mu +0.028  sigma  0.222  n 60
+  inf.CANDIDATES     mu*  0.153  mu +0.078  sigma  0.182  n 60
+  ch.HUNTERS         mu*  0.140  mu +0.066  sigma  0.200  n 60
+  ch.CUT_WEIGHT      mu*  0.128  mu +0.063  sigma  0.203  n 60
+  spawn              mu*  0.081  mu +0.007  sigma  0.107  n 60
+  inf.LEG_GAP        mu*  0.079  mu +0.016  sigma  0.109  n 60
+  inf.EXPLORE        mu*  0.078  mu -0.048  sigma  0.098  n 60
+  rate               mu*  0.055  mu +0.011  sigma  0.126  n 60
+  inf.SIDE_MODE      mu*  0.020  mu +0.002  sigma  0.059  n 60
+
+== blind travel cuthunt: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  scanSlow           mu*  0.384  mu +0.209  sigma  0.546  n 60
+  eightWay           mu*  0.255  mu +0.174  sigma  0.344  n 60
+  inf.SCORE          mu*  0.180  mu -0.173  sigma  0.140  n 60
+  inf.SHARE          mu*  0.144  mu +0.089  sigma  0.207  n 60
+  turn               mu*  0.123  mu -0.122  sigma  0.094  n 60
+  numDrones          mu*  0.088  mu -0.033  sigma  0.112  n 60
+  mapKind            mu*  0.065  mu -0.003  sigma  0.089  n 60
+  sight              mu*  0.058  mu +0.037  sigma  0.063  n 60
+  passesNeeded       mu*  0.052  mu -0.044  sigma  0.057  n 60
+  cap                mu*  0.049  mu +0.008  sigma  0.076  n 60
+  height             mu*  0.045  mu +0.017  sigma  0.051  n 60
+  inf.LEVEL          mu*  0.039  mu +0.002  sigma  0.058  n 60
+  ch.MAX_MINES       mu*  0.034  mu +0.003  sigma  0.047  n 60
+  inf.CANDIDATES     mu*  0.033  mu +0.019  sigma  0.043  n 60
+  inf.EXPLORE        mu*  0.028  mu -0.015  sigma  0.040  n 60
+  hitRate            mu*  0.027  mu -0.007  sigma  0.042  n 60
+  ch.HUNTERS         mu*  0.025  mu +0.004  sigma  0.037  n 60
+  ch.CUT_WEIGHT      mu*  0.022  mu -0.007  sigma  0.037  n 60
+  inf.LEG_GAP        mu*  0.021  mu -0.011  sigma  0.031  n 60
+  spawn              mu*  0.021  mu -0.003  sigma  0.032  n 60
+  rate               mu*  0.015  mu +0.004  sigma  0.037  n 60
+  inf.SIDE_MODE      mu*  0.003  mu -0.002  sigma  0.011  n 60
+
+== wasted reads cuthunt: mu* (mean |effect|, share of drone-ticks / readings), mu (signed: + means higher levels raise it), sigma
+  scanSlow           mu*  0.281  mu -0.268  sigma  0.268  n 60
+  passesNeeded       mu*  0.225  mu -0.225  sigma  0.112  n 60
+  sight              mu*  0.078  mu +0.074  sigma  0.045  n 60
+  mapKind            mu*  0.067  mu -0.030  sigma  0.076  n 60
+  eightWay           mu*  0.064  mu -0.057  sigma  0.050  n 60
+  inf.SCORE          mu*  0.055  mu -0.032  sigma  0.064  n 60
+  inf.SHARE          mu*  0.049  mu +0.018  sigma  0.076  n 60
+  numDrones          mu*  0.044  mu +0.019  sigma  0.061  n 60
+  inf.LEVEL          mu*  0.040  mu +0.007  sigma  0.057  n 60
+  cap                mu*  0.036  mu -0.013  sigma  0.054  n 60
+  inf.EXPLORE        mu*  0.036  mu +0.029  sigma  0.043  n 60
+  inf.CANDIDATES     mu*  0.034  mu -0.019  sigma  0.044  n 60
+  height             mu*  0.025  mu -0.021  sigma  0.023  n 60
+  hitRate            mu*  0.024  mu -0.006  sigma  0.033  n 60
+  ch.MAX_MINES       mu*  0.024  mu -0.010  sigma  0.033  n 60
+  ch.HUNTERS         mu*  0.021  mu +0.007  sigma  0.030  n 60
+  spawn              mu*  0.020  mu -0.013  sigma  0.029  n 60
+  ch.CUT_WEIGHT      mu*  0.018  mu +0.009  sigma  0.024  n 60
+  rate               mu*  0.017  mu -0.014  sigma  0.034  n 60
+  turn               mu*  0.013  mu -0.002  sigma  0.019  n 60
+  inf.LEG_GAP        mu*  0.011  mu -0.000  sigma  0.017  n 60
+  inf.SIDE_MODE      mu*  0.003  mu +0.000  sigma  0.009  n 60
+
+== inflate/bous: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  passesNeeded       mu*  0.936  mu -0.936  sigma  0.389  n 60
+  scanSlow           mu*  0.566  mu -0.558  sigma  0.265  n 59
+  mapKind            mu*  0.509  mu -0.226  sigma  0.631  n 60
+  numDrones          mu*  0.506  mu +0.458  sigma  0.401  n 60
+  inf.SHARE          mu*  0.424  mu -0.151  sigma  0.577  n 59
+  inf.LEVEL          mu*  0.297  mu +0.184  sigma  0.335  n 60
+  turn               mu*  0.255  mu +0.249  sigma  0.177  n 60
+  height             mu*  0.224  mu -0.082  sigma  0.270  n 60
+  sight              mu*  0.215  mu +0.214  sigma  0.124  n 60
+  hitRate            mu*  0.176  mu +0.060  sigma  0.222  n 60
+  inf.CANDIDATES     mu*  0.153  mu +0.066  sigma  0.198  n 59
+  eightWay           mu*  0.153  mu -0.096  sigma  0.156  n 60
+  cap                mu*  0.152  mu -0.038  sigma  0.267  n 60
+  inf.SIDE_WEIGHT    mu*  0.148  mu +0.063  sigma  0.253  n 60
+  inf.SCORE          mu*  0.126  mu +0.036  sigma  0.167  n 60
+  spawn              mu*  0.100  mu -0.035  sigma  0.123  n 59
+  inf.EXPLORE        mu*  0.096  mu -0.068  sigma  0.135  n 60
+  rate               mu*  0.084  mu +0.050  sigma  0.195  n 60
+  inf.SIDE_MODE      mu*  0.061  mu -0.012  sigma  0.097  n 60
+  inf.LEG_GAP        mu*  0.051  mu +0.005  sigma  0.079  n 60
+
+== prunesweep/bous: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  passesNeeded       mu*  0.567  mu -0.499  sigma  0.435  n 60
+  sight              mu*  0.423  mu +0.423  sigma  0.167  n 60
+  ps.FOCUS           mu*  0.302  mu -0.282  sigma  0.284  n 60
+  numDrones          mu*  0.299  mu +0.085  sigma  0.447  n 60
+  mapKind            mu*  0.230  mu +0.080  sigma  0.304  n 60
+  ps.PASSES          mu*  0.138  mu +0.128  sigma  0.191  n 60
+  scanSlow           mu*  0.136  mu -0.113  sigma  0.138  n 60
+  hitRate            mu*  0.134  mu +0.033  sigma  0.172  n 60
+  spawn              mu*  0.111  mu +0.014  sigma  0.170  n 60
+  cap                mu*  0.111  mu +0.010  sigma  0.184  n 60
+  eightWay           mu*  0.095  mu -0.033  sigma  0.125  n 60
+  height             mu*  0.085  mu +0.012  sigma  0.108  n 60
+  turn               mu*  0.071  mu +0.068  sigma  0.089  n 60
+  ps.ASSIGN          mu*  0.070  mu +0.020  sigma  0.085  n 60
+  rate               mu*  0.069  mu +0.042  sigma  0.156  n 60
+  ps.GAP             mu*  0.059  mu -0.003  sigma  0.118  n 60
+  ps.GROUP_PENALTY   mu*  0.047  mu +0.030  sigma  0.137  n 60
+  ps.OVERLAP         mu*  0.019  mu +0.019  sigma  0.056  n 60
+
+== prunesweep/inflate: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  mapKind            mu*  0.582  mu +0.305  sigma  0.694  n 60
+  numDrones          mu*  0.518  mu -0.379  sigma  0.535  n 60
+  passesNeeded       mu*  0.489  mu +0.444  sigma  0.423  n 60
+  scanSlow           mu*  0.461  mu +0.445  sigma  0.293  n 59
+  inf.SHARE          mu*  0.416  mu +0.164  sigma  0.564  n 59
+  inf.LEVEL          mu*  0.312  mu -0.177  sigma  0.351  n 60
+  ps.FOCUS           mu*  0.306  mu -0.286  sigma  0.288  n 60
+  sight              mu*  0.229  mu +0.214  sigma  0.173  n 59
+  height             mu*  0.215  mu +0.090  sigma  0.247  n 60
+  turn               mu*  0.209  mu -0.182  sigma  0.165  n 60
+  hitRate            mu*  0.195  mu -0.021  sigma  0.256  n 60
+  cap                mu*  0.170  mu +0.051  sigma  0.232  n 60
+  inf.CANDIDATES     mu*  0.149  mu -0.060  sigma  0.196  n 59
+  eightWay           mu*  0.147  mu +0.061  sigma  0.190  n 60
+  inf.SIDE_WEIGHT    mu*  0.142  mu -0.058  sigma  0.235  n 60
+  ps.PASSES          mu*  0.142  mu +0.130  sigma  0.190  n 60
+  inf.SCORE          mu*  0.126  mu -0.031  sigma  0.168  n 60
+  spawn              mu*  0.105  mu +0.039  sigma  0.166  n 59
+  inf.EXPLORE        mu*  0.097  mu +0.069  sigma  0.138  n 60
+  rate               mu*  0.079  mu -0.013  sigma  0.179  n 60
+  ps.ASSIGN          mu*  0.069  mu +0.018  sigma  0.084  n 60
+  inf.SIDE_MODE      mu*  0.061  mu +0.015  sigma  0.095  n 60
+  ps.GAP             mu*  0.061  mu -0.001  sigma  0.126  n 60
+  inf.LEG_GAP        mu*  0.053  mu +0.001  sigma  0.086  n 60
+  ps.GROUP_PENALTY   mu*  0.045  mu +0.028  sigma  0.110  n 60
+  ps.OVERLAP         mu*  0.019  mu +0.019  sigma  0.055  n 60
+
+== cuthunt/inflate: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma
+  inf.SHARE          mu*  0.442  mu +0.144  sigma  0.692  n 59
+  mapKind            mu*  0.341  mu -0.252  sigma  0.388  n 60
+  numDrones          mu*  0.262  mu -0.050  sigma  0.327  n 60
+  hitRate            mu*  0.212  mu -0.007  sigma  0.272  n 60
+  inf.LEVEL          mu*  0.194  mu +0.020  sigma  0.246  n 60
+  cap                mu*  0.186  mu -0.022  sigma  0.245  n 60
+  scanSlow           mu*  0.175  mu +0.037  sigma  0.229  n 59
+  ch.MAX_MINES       mu*  0.172  mu -0.052  sigma  0.233  n 60
+  inf.CANDIDATES     mu*  0.170  mu +0.013  sigma  0.243  n 59
+  inf.SCORE          mu*  0.158  mu -0.004  sigma  0.200  n 60
+  passesNeeded       mu*  0.157  mu +0.093  sigma  0.226  n 60
+  turn               mu*  0.156  mu +0.015  sigma  0.217  n 60
+  inf.SIDE_WEIGHT    mu*  0.148  mu -0.062  sigma  0.239  n 60
+  ch.HUNTERS         mu*  0.145  mu +0.066  sigma  0.211  n 60
+  ch.CUT_WEIGHT      mu*  0.135  mu +0.058  sigma  0.215  n 60
+  eightWay           mu*  0.117  mu +0.008  sigma  0.150  n 60
+  spawn              mu*  0.101  mu +0.004  sigma  0.133  n 59
+  sight              mu*  0.099  mu -0.007  sigma  0.124  n 60
+  inf.LEG_GAP        mu*  0.099  mu +0.006  sigma  0.140  n 60
+  height             mu*  0.098  mu +0.005  sigma  0.127  n 60
+  inf.EXPLORE        mu*  0.080  mu +0.024  sigma  0.124  n 60
+  inf.SIDE_MODE      mu*  0.066  mu +0.018  sigma  0.102  n 60
+  rate               mu*  0.057  mu -0.015  sigma  0.121  n 59
