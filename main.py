@@ -48,7 +48,6 @@ SENSING_OPTIONS = {  # SENSING setting -> (title, tabs, what it does)
     "eightWay": ("moves", (False, True), "4-way moves with diamond clearance, or 8-way with square clearance (diagonals cost 1.41)."),
     "sight": ("sight", (1, 2), "How far a drone sees: 1 reads the 3x3 around it, 2 reads 5x5."),
 }
-DRONE_COUNTS = (2, 3, 4, 6)  # tabs of the drone-count setting
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
 ALG_TABS = {"inflate": "infl", "bous": "bous", "sweepband": "swpb", "prunesweep": "prun", "prunesweep-focus": "prnF", "cuthunt": "cut"}
 ALG_HELP = {  # what each algorithm does, shown under the algorithm picker
@@ -489,8 +488,6 @@ def main():
                                  panel.Button("Artifact", stopped(lambda: set_sensing(ARTIFACT_SENSING)))),
                        "Perfect is this sim's original model. Artifact copies the Claude artifact: 90% hits, 2 passes, slow scans, 8-way moves."),
             *[w for name in SENSING_OPTIONS for w in sensing_setting(name)],
-            *described(panel.Choice(lambda: f"drones: {sim.numDrones}", list(DRONE_COUNTS), lambda: sim.numDrones, stopped(sim.set_drones), str),
-                       "How many drones fly."),
             *described(panel.Choice(lambda: f"start: {sim.spawn}", ["adjacent", "spread"], lambda: sim.spawn, stopped(sim.set_spawn)),
                        "Where the drones start on the bottom row: side by side in the middle, or spread evenly across it."),
         ], open=False),

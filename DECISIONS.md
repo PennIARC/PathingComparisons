@@ -167,3 +167,9 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
 - Visualizer brought up to date: switching algorithm loads algs.BEST_SETTINGS (from the OSPool results; class defaults unchanged so old numbers reproduce); every algorithm with settings gets its own settings section (prunesweep and cuthunt now have help text); the sensing section is now "Drones and sensing" with sight, drone count and spawn layout.
 - The user asked for buttons and tabs no wider than their text and a wider panel (380 -> 460 px).
 - Open caveats before the next overnight run: part A ran Inflate with bisection (weaker); everything was on the 40x75 field, not 40x150; hit rate was tied to passes; 20 seeds per world.
+
+## Next priorities (2026-11-22)
+
+- Always 4 drones from now on (IARC specifies 4): no compute on other drone counts. The GUI drone-count tabs are removed.
+- Most important next: (1) hybrid methods that get prunesweep's cheap-cell win and Inflate's expensive-cell win (and cuthunt's chain hunt on wall-like maps); (2) how often each method loses badly (the 2.5x worst cases): bad luck or systematic.
+- After that, toward the real competition: obstacle detection and avoidance (reference: ../PathPlanning, which has obstacles but no mine logic); real-world disturbances (drift, slow or inexact turns, drones pausing or dying, regions with harder-to-detect mines or false positives); communication limits (few channels at low Hz, a drone going silent); other constraints.
