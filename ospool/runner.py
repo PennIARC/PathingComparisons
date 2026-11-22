@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from benchmark import run_one  # noqa: E402
 
-SENSING_KEYS = ("hitRate", "passesNeeded", "scanSlow", "eightWay", "sight")
+SENSING_KEYS = ("hitRate", "passesNeeded", "scanSlow", "eightWay", "sight", "restart")
 
 
 def run_task(task):
