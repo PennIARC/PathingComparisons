@@ -116,25 +116,31 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
     started = time.perf_counter()
     deadline = {}  # tick -> answer the planner could declare then (only for deadlines reached before the proof)
     stepTimes = []
+    minSep = sim.minSep
     while sim.tick < TICK_LIMIT:
-        before = [d.position for d in sim.drones]
+        before = {d.index: d.position for d in sim.drones}  # live drones only: a dead one has landed
         t0 = time.perf_counter()
         if not sim.step():
             break
         stepTimes.append(time.perf_counter() - t0)
         if sim.tick in DEADLINES and not sim.finished():
             deadline[sim.tick] = anytime_answer(sim)
-        after = [d.position for d in sim.drones]
-        if sim.world.noFly and any(p in sim.world.noFly for p in after):
+        after = {d.index: d.position for d in sim.drones}
+        if sim.world.noFly and any(p in sim.world.noFly for p in after.values()):
             problems.append(f"tick {sim.tick}: a drone entered a flight-blocking obstacle")
-        if len(set(after)) != len(after):
+        if len(set(after.values())) != len(after):
             problems.append(f"tick {sim.tick}: two drones in one cell")
-        for i, (a, b) in enumerate(zip(before, after)):
+        live = sorted(i for i in after if i in before)
+        for n, i in enumerate(live):
+            a, b = before[i], after[i]
             if a != b and not step_ok(a, b, eight):
                 problems.append(f"tick {sim.tick}: drone {i} jumped {a} -> {b}")
-            for j in range(i + 1, len(after)):
+            for j in live[n + 1:]:
                 if a != b and after[i] == before[j] and after[j] == before[i]:
                     problems.append(f"tick {sim.tick}: drones {i} and {j} swapped places")
+                gap = max(abs(after[i][0] - after[j][0]), abs(after[i][1] - after[j][1]))
+                if minSep > 1 and gap < minSep and gap < max(abs(a[0] - before[j][0]), abs(a[1] - before[j][1])):
+                    problems.append(f"tick {sim.tick}: drones {i} and {j} closed to {gap} (minSep {minSep})")
         if len(problems) > 5:
             break
     def at_deadlines(final):

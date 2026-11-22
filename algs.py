@@ -53,6 +53,9 @@ class BasePlanner:
         self.belief = False    # detection belief on (Sim.detect): looks are clean-pass equivalents and can drop; set by the sim
         self.mineMargin = 0    # cells added around every recorded mine in the clearance maps (drift fix, comms.py); set by the sim
         self.lanePitch = "tile"  # lane spacing for lane planners: "tile" 2 * sight + 1, "overlap" 2 * sight (drift fix); set by the sim
+
+        self.releaseAfter = 0  # ticks a drone may pause or wait before its work is handed back (0: never); set by the sim
+        self.minSep = 1        # Chebyshev distance drones keep apart (1: no shared cell); set by the sim
         self.replans = 0       # times the planner re-picked its target, for diagnostics
         self.done = False
         self.result = None
@@ -153,6 +156,32 @@ class BasePlanner:
         """Limited comms: the drone reported it finished its current order, which the planner may not have seen it do."""
         drone.route = []
 
+    # ---------------- Disturbances: dead, paused and stalled drones (see Sim.DISTURB)
+
+    def drone_died(self, drone):
+        """Called once the sim has dropped a dead drone from self.drones. Planners hand its work back to the live ones."""
+
+    def stalled(self, drone):
+        """True if the drone has paused or waited behind others for releaseAfter ticks: its work goes back to the pool."""
+        return bool(self.releaseAfter) and drone.stuck >= self.releaseAfter
+
+    def blocked_cells(self, drone):
+        """Cells this drone should not step into: other drones' cells, or with minSep > 1 every cell closer than minSep
+        to one, except next-door cells that don't bring it closer to anyone (drones already too close may still part)."""
+        others = [d.position for d in self.drones if d is not drone]
+        if self.minSep <= 1:
+            return set(others)
+        r = self.minSep - 1
+        zone = {(ox + dx, oy + dy) for ox, oy in others for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
+        x, y = drone.position
+        for dx, dy in NEIGHBOURS + tuple(clearance.DIAGONALS):
+            cell = (x + dx, y + dy)
+            if cell in zone and all(cheb(cell, o) >= self.minSep or cheb(cell, o) >= cheb(drone.position, o) for o in others) \
+                    and cell not in others:
+                zone.discard(cell)
+        zone.discard(drone.position)
+        return zone
+
     def steps(self, a, b):
         """Ticks of flying between two cells at full speed: Manhattan, or octile with 8-way moves.
 
@@ -216,7 +245,10 @@ class BasePlanner:
         """
         if drone.position == point or point in self.grid.noFly:
             return True
-        adjacent = max(abs(drone.position[0] - point[0]), abs(drone.position[1] - point[1])) == 1 if self.eightWay \
+        if self.minSep > 1:  # as close as spacing allows to a point a parked drone keeps others away from
+            return cheb(drone.position, point) <= self.minSep and any(
+                cheb(d.position, point) < self.minSep and self.parked(d) for d in self.drones if d is not drone)
+        adjacent =max(abs(drone.position[0] - point[0]), abs(drone.position[1] - point[1])) == 1 if self.eightWay \
             else steps_between(drone.position, point) == 1
         return adjacent and any(
             d.position == point and self.parked(d) for d in self.drones if d is not drone)
@@ -238,8 +270,25 @@ class BasePlanner:
         options.sort(reverse=True)  # close the bigger gap first
         if self.eightWay and dx and dy:  # a diagonal closes both
             options.insert(0, (0, (x + (1 if dx > 0 else -1), y + (1 if dy > 0 else -1))))
-        occupied = {d.position for d in self.drones if d is not drone}
+        occupied = self.blocked_cells(drone)
         free = [cell for _, cell in options if cell not in occupied]
+        if self.minSep > 1 and options[0][1] in occupied:
+            # spacing zones are several cells wide, so one sidestep isn't enough (the drone would step back next tick):
+            # follow the shortest way round them straight away
+            sides = NEIGHBOURS + tuple(clearance.DIAGONALS) if self.eightWay else NEIGHBOURS
+            target = goal
+            if goal in occupied:  # inside another drone's zone: head for the nearest allowed cell within minSep of it
+                r = self.minSep
+                near = [(gx, gy) for gx in range(goal[0] - r, goal[0] + r + 1) for gy in range(goal[1] - r, goal[1] + r + 1)
+                        if (gx, gy) not in occupied and self.grid.in_bounds(gx, gy)]
+                target = min(near, key=lambda c: (cheb(c, goal), self.steps(drone.position, c), c), default=None)
+            if target == drone.position:  # as close as it may get: wait here (the release rule takes over if it lasts)
+                drone.route = [options[0][1]]
+                return
+            around = self.step_around(drone.position, target, occupied, sides) if target else None
+            if around:
+                drone.route = [around]
+                return
         if not free and drone.blockedTicks >= self.SIDESTEP_AFTER + drone.index:  # staggered, so two stuck drones don't move together
             # Stuck behind drones: take the first step of the shortest way round all of them, preferring the right-hand
             # side, so two drones meeting head-on swerve opposite ways (y grows downwards, so right of (mx, my) is (-my, mx))
@@ -314,7 +363,7 @@ class BasePlanner:
         if self.grid.noFly:
             self.make_way()
         # a turning drone stays put this tick, and so does one still building up time for a slow (or diagonal) step
-        wants = {d: d.route[0] for d in self.drones if d.route and not d.turning and d.ready}
+        wants = {d: d.route[0] for d in self.drones if d.route and not d.turning and d.ready and not d.paused}
         at = {d.position: d for d in self.drones}
         moving = set(wants)
         changed = True
@@ -330,6 +379,22 @@ class BasePlanner:
                     changed = True
                     break
                 entering.add(cell)
+        if self.minSep > 1:
+            moving = self.space_out(moving, wants)
+        return moving
+
+    def space_out(self, moving, wants):
+        """minSep: holds back any mover that would end closer than minSep to another drone and closer than it was."""
+        changed = True
+        while changed:
+            changed = False
+            final = {d: wants[d] if d in moving else d.position for d in self.drones}
+            for drone in sorted(moving, key=lambda d: d.index):
+                if any(cheb(final[drone], final[o]) < self.minSep and cheb(final[drone], final[o]) < cheb(drone.position, o.position)
+                       for o in self.drones if o is not drone):
+                    moving.discard(drone)
+                    changed = True
+                    break
         return moving
 
 
@@ -348,6 +413,11 @@ class BasePlanner:
                 blocker.route = [max(sides, key=lambda c: (abs(c[0] - drone.position[0]) + abs(c[1] - drone.position[1]), c))]
                 blocker.ready = True
                 at[blocker.route[0]] = blocker
+
+
+def cheb(a, b):
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
 
 
 def steps_between(a, b, eight=False):
@@ -574,6 +644,12 @@ class Inflate(BasePlanner):
 
     # ---------------- Handing out work
 
+    def drone_died(self, drone):
+        """A dead drone's claimed cells go back to the pool."""
+        self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
+        self.legs.pop(drone.index, None)
+        super().drone_died(drone)
+
     def move_drones(self):
         busy = {i for i in self.claims.values()}
         needy = []
@@ -581,10 +657,12 @@ class Inflate(BasePlanner):
             points = self.legs.get(drone.index, [])
             while points and self.reached(drone, points[0]):
                 points.pop(0)
-            if not points or drone.index not in busy:
+            stalled = self.stalled(drone)
+            if not points or drone.index not in busy or stalled:  # a stalled drone's claims go back to the pool
                 self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
                 self.legs[drone.index] = []
-                needy.append(drone)
+                if not (stalled or drone.paused):  # a pausing drone gets no new work
+                    needy.append(drone)
         if needy:
             self.hand_out(needy)
         for drone in self.drones:  # extend each drone's trip while it is still on its way to its leg
@@ -809,7 +887,7 @@ class Inflate(BasePlanner):
         pool = [c for c in cells if c not in weight] or list(cells)  # start legs from own-side cells when there are any
         # never start a leg where another drone sits: it can't be reached, and "next to a parked drone" would count it
         # as flown without anything being read (a livelock once cells need more than one pass)
-        occupied = {d.position for d in self.drones if d is not drone}
+        occupied = self.blocked_cells(drone)  # with minSep > 1, also cells too close to another drone
         noFly = self.grid.noFly  # legs stop at known obstacles
         pool = [c for c in pool if c not in occupied and c not in noFly]
         nearest = sorted(pool, key=lambda c: (self.steps(here, c), c[1], c[0]))[:self.CANDIDATES]
@@ -917,13 +995,40 @@ class Sweeps:
     def order_done(self, drone):
         self.waypoints[drone.index] = []
 
+    def drone_died(self, drone):
+        """The dead drone's lanes and the rest of its sweep go to the nearest live drone."""
+        self.hand_over(drone, lanes=True)
+        super().drone_died(drone)
+
+    def hand_over(self, drone, lanes=False):
+        """Appends the rest of `drone`'s sweep (from where it is) to the nearest other drone that isn't pausing."""
+        points = self.waypoints.get(drone.index)
+        others = [d for d in self.drones if d is not drone]
+        if not others:
+            return
+        heir = min(others, key=lambda d: (d.paused, self.steps(d.position, drone.position), d.index))
+        if points:
+            (ex, ey), scan = points[0]
+            x, y = drone.position
+            if scan and ex == x and ey != y:
+                # part way along a lane, read up to here: the heir starts on the next lane cell (not the drone's own cell,
+                # which it could only reach next to, a column off) and scans on to the lane's end
+                points = [((x, y + (1 if ey > y else -1)), False)] + points
+            self.waypoints[heir.index] += points
+            self.waypoints[drone.index] = []
+        if lanes:  # repeat sweeps (several passes) cover the dead drone's lanes too
+            self.lanes[heir.index] = sorted(self.lanes[heir.index] + self.lanes.pop(drone.index, []))
+
     def fly_sweeps(self, again):
         """Moves each drone along its sweep; a drone that finishes starts another if `again`."""
+        for drone in self.drones:
+            if self.stalled(drone) and self.waypoints[drone.index]:
+                self.hand_over(drone)
         for drone in self.drones:
             points = self.waypoints[drone.index]
             while points and self.reached(drone, points[0][0]):
                 points.pop(0)
-            if not points and again:
+            if not points and again and not drone.paused and not self.stalled(drone):
                 points += self.sweep(drone)
                 drone.orderCount += 1
                 while points and self.reached(drone, points[0][0]):

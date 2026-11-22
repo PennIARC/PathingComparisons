@@ -32,6 +32,21 @@ SENSING = {           # how drones sense and move; these defaults are the origin
     "restart": 0,        # ticks a drone needs to get moving again after waiting or sitting idle (speeding back up)
 }
 ARTIFACT_SENSING = {"hitRate": 0.9, "passesNeeded": 2, "scanSlow": 2, "eightWay": True}  # the Claude artifact's model
+DISTURB = {           # robustness disturbances (Simulation's `disturb` dict); a key left out means off
+    "deathTime": None,    # tick at which drone deathDrone dies (lands): it stops occupying a cell, sensing and moving
+    "deathDrone": None,   # index of the drone that dies at deathTime; None: picked from the seed
+    "deathRate": 0.0,     # chance per tick per drone that it dies
+    "maxDeaths": None,    # most drones that may die; None: all but one
+    "pauseRate": 0.0,     # chance per tick per flying drone that it starts a pause (hovers: no moving, no sensing)
+    "pauseLen": 60,       # ticks a pause lasts
+    "releaseAfter": None, # ticks a drone may pause or wait behind another before its work is handed back; None: 15
+                          # when death, pauses or minSep > 1 are on, else off (0)
+    "minSep": 1,          # Chebyshev distance drones keep apart; 1 is "no shared cell". Drones already closer never close in
+    "launchStagger": 0,   # ticks between drones taking off (drone i launches at tick i * launchStagger)
+    "wind": None,         # (axis, slowFactor): a step against the wind costs slowFactor times the ticks. axis is the way
+                          # the wind blows: "+x", "-x", "+y" (down the field, against the drones' way out), "-y", or [dx, dy]
+}
+RELEASE_AFTER = 15    # default releaseAfter when death or pauses are on
 LINE_SPACING = 4     # lines: fewest rows between two horizontal lines, so a gap is always reachable from the next one
 PLACE_TRIES = 200    # lines: attempts to fit each line before giving up on it
 OBSTACLE_KINDS = ("none", "trees", "clutter", "both")
@@ -86,6 +101,8 @@ class Simulation:
         self.cellPasses = {}         # (cell, cell) -> times any drone has flown between them, shared by every drone
         self.drones = spawn_drones(self.world, self.knownMines, self.cellPasses, self.numDrones, self.spawn, self.sensing["sight"])
         self.detector = detection.Detector(self.detect, self.sensing, self.seed, *self.size, clearance.start_cell(*self.size)) if self.detect else None
+        self.fleet = list(self.drones)  # every drone, dead or alive; self.drones (shared with the planner) holds the live ones
+        self._setup_disturb()
         # comms.py: the planner's own view and the message queues (None: the planner reads the live map directly)
         self.link = commsmod.Link(self) if commsmod.linked(self.comms) else None
         self.drift = commsmod.Drift(self) if commsmod.drifting(self.comms) else None
@@ -110,6 +127,7 @@ class Simulation:
             planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
         planner.belief = bool(self.detector and self.detector.belief)  # looks = belief in clean-pass equivalents
+        planner.releaseAfter, planner.minSep = self.releaseAfter, self.minSep
         planner.passesNeeded, planner.scanSlow, planner.eightWay, planner.sight = (
             self.sensing[k] for k in ("passesNeeded", "scanSlow", "eightWay", "sight"))
         for name, value in self.algSettings.items():
@@ -385,6 +403,65 @@ class Simulation:
     def finished(self):
         return self.planner.done
 
+    # ---------------- Disturbances (see DISTURB)
+
+    def _setup_disturb(self):
+        d = {**DISTURB, **self.disturb}
+        self.disturbRng = random.Random(f"disturb,{self.seed}")  # its own stream, so the map and readings don't change
+        victim = self.disturbRng.randrange(self.numDrones)
+        self.deathDrone = victim if d["deathDrone"] is None else d["deathDrone"]
+        self.maxDeaths = self.numDrones - 1 if d["maxDeaths"] is None else d["maxDeaths"]
+        failing = d["deathTime"] is not None or d["deathRate"] or d["pauseRate"] or d["minSep"] > 1  # spacing can block too
+        self.releaseAfter = (RELEASE_AFTER if failing else 0) if d["releaseAfter"] is None else d["releaseAfter"]
+        self.minSep = d["minSep"]
+        self.windVec, self.windSlow = None, 1
+        if d["wind"]:
+            axis, self.windSlow = d["wind"]
+            self.windVec = tuple(axis) if not isinstance(axis, str) else \
+                {"+x": (1, 0), "x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "y": (0, 1), "-y": (0, -1)}[axis]
+        stagger = d["launchStagger"]
+        for drone in self.fleet:
+            drone.launched = drone.index * stagger <= 0
+            drone.paused = not drone.launched
+
+    def _disturb_start(self):
+        """Start of a tick: deaths and new pauses. Every drone draws every tick, so all planners get the same luck."""
+        d = self.disturb
+        if not d:
+            return
+        rng = self.disturbRng
+        deathRate, pauseRate = d.get("deathRate", 0), d.get("pauseRate", 0)
+        for drone in self.fleet:
+            deathRoll = rng.random() if deathRate else 1
+            pauseRoll = rng.random() if pauseRate else 1
+            if not drone.alive or not drone.launched:
+                continue
+            due = drone.index == self.deathDrone and self.tick == d.get("deathTime")
+            if (due or deathRoll < deathRate) and sum(not x.alive for x in self.fleet) < self.maxDeaths:
+                self.kill(drone)
+            elif not drone.pauseLeft and pauseRoll < pauseRate:
+                drone.pauseLeft = d.get("pauseLen", DISTURB["pauseLen"])
+                drone.paused = True
+
+    def _disturb_end(self):
+        """End of a tick, before planning: pauses count down and staggered drones launch."""
+        if not self.disturb:
+            return
+        stagger = self.disturb.get("launchStagger", 0)
+        for drone in self.drones:
+            if drone.pauseLeft:
+                drone.pauseLeft -= 1
+            if not drone.launched and self.tick >= drone.index * stagger:
+                drone.launched = True
+                drone.new_pass()
+            drone.paused = not drone.launched or drone.pauseLeft > 0
+
+    def kill(self, drone):
+        """The drone lands for good: it leaves the live list, so it no longer occupies a cell, senses or moves."""
+        drone.alive, drone.paused, drone.route = False, True, []
+        self.drones.remove(drone)  # in place: the planner shares this list
+        self.planner.drone_died(drone)
+
     def step(self):
         """Advances the sim by one tick: drones that can move take one step, everyone looks around, then re-plans.
 
@@ -394,7 +471,11 @@ class Simulation:
             return False
         if self.keepHistory:
             self.history.append(self._snapshot())
+        self._disturb_start()
         for drone in self.drones:
+            if drone.paused:  # hovering (or not launched yet): no turning, no banking time
+                drone.turning, drone.ready = False, False
+                continue
             drone.start_tick(self.turnPenalty, self.sensing.get("restart", 0))
             if not drone.route:
                 drone.clock, drone.ready = 0.0, True
@@ -403,16 +484,23 @@ class Simulation:
                 drone.ready = drone.clock >= self.step_cost(drone) - 1e-9
         moving = self.link.pilot.resolve_moves() if self.link else self.planner.resolve_moves()
         for drone in self.drones:
-            if drone in moving:
+            if drone.paused:
+                drone.ticks["pause"] += 1
+                drone.stuck += drone.launched  # waiting to launch is not a stall
+            elif drone in moving:
                 drone.ticks["scan" if drone.scanning and self.sensing["scanSlow"] > 1 else "travel"] += 1
                 drone.clock -= self.step_cost(drone)
                 drone.advance()
+                # stepping back and forth between a few cells is not progress either
+                drone.stuck = drone.stuck + 1 if self.releaseAfter and drone.position in drone.trail[-9:-1] else 0
             elif drone.route and not drone.turning and drone.ready:
                 drone.ticks["wait"] += 1
                 drone.wait()
                 drone.stopped = True
+                drone.stuck += 1
             else:
                 drone.ticks["turn" if drone.turning else "charge" if drone.route else "idle"] += 1
+                drone.stuck = 0
                 if not drone.route:
                     drone.stopped = True
         self.record_visits()
@@ -420,6 +508,7 @@ class Simulation:
             self.drift.update()
         self.sense()
         self.tick += 1
+        self._disturb_end()
         if self.link:
             self.link.exchange(self.tick)
         else:
@@ -431,6 +520,8 @@ class Simulation:
         """Ticks the drone's next step takes: 1, or sqrt(2) diagonally, times scanSlow while it scans."""
         (x, y), (nx, ny) = drone.position, drone.route[0]
         cost = math.sqrt(2) if x != nx and y != ny else 1
+        if self.windVec and (nx - x) * self.windVec[0] + (ny - y) * self.windVec[1] < 0:  # into the wind
+            cost *= self.windSlow
         slow = self.sensing["scanSlow"]
         return cost * slow if slow > 1 and drone.scanning else cost
 
@@ -438,21 +529,24 @@ class Simulation:
         """Everything step_back() needs to undo a tick. Hand-copied because a generic deep copy is too slow per tick."""
         cells = [[(c.droneAllocationIndex, c.searched, c.isMine, tuple(c.visitedBy), c.looks) for c in row] for row in self.liveMap.cells]
         obstacles = (set(self.liveMap.noFly), set(self.liveMap.noWalk), self.liveMap.obstacleVersion)
-        return cells, set(self.knownMines), dict(self.cellPasses), [drone.clone() for drone in self.drones], self.planner.get_state(), obstacles
+        return (cells, set(self.knownMines), dict(self.cellPasses), [drone.clone() for drone in self.fleet], self.planner.get_state(),
+                obstacles, self.disturbRng.getstate())
 
     def step_back(self):
         """Undoes the last tick. Needs keepHistory=True. Returns False if there is nothing to undo."""
         if not self.history:
             return False
-        cells, knownMines, self.cellPasses, self.drones, plannerState, obstacles = self.history.pop()
+        cells, knownMines, self.cellPasses, self.fleet, plannerState, obstacles, rngState = self.history.pop()
         self.knownMines = MineSet(knownMines)  # (the belief, if on, is not rolled back)
         self.liveMap.noFly, self.liveMap.noWalk, _ = obstacles
         self.liveMap.obstacleVersion += 1  # cached flight distances must refresh
+        self.drones = [drone for drone in self.fleet if drone.alive]
+        self.disturbRng.setstate(rngState)
         for row, savedRow in zip(self.liveMap.cells, cells):
             for cell, (allocation, searched, isMine, visitedBy, looks) in zip(row, savedRow):
                 cell.droneAllocationIndex, cell.searched, cell.isMine, cell.visitedBy, cell.looks = allocation, searched, isMine, list(visitedBy), looks
         self.liveMap.touch()
-        for drone in self.drones:
+        for drone in self.fleet:
             drone.mines, drone.passCounts = self.knownMines, self.cellPasses
         self.planner = self._new_planner()
         self.planner.set_state(plannerState)
@@ -462,8 +556,8 @@ class Simulation:
 
     def diagnostics(self):
         """How the run's drone-ticks were spent, readings taken and wasted, and planner replans."""
-        ticks = {k: sum(d.ticks[k] for d in self.drones) for k in self.drones[0].ticks}
-        out = {"droneTicks": ticks, "reads": sum(d.reads for d in self.drones), "wastedReads": sum(d.wasted for d in self.drones),
+        ticks = {k: sum(d.ticks[k] for d in self.fleet) for k in self.fleet[0].ticks}
+        out = {"droneTicks": ticks, "reads": sum(d.reads for d in self.fleet), "wastedReads": sum(d.wasted for d in self.fleet),
                "replans": getattr(self.planner, "replans", 0), "cellsLooked": self.searched_count()}
         if self.world.noFly:
             out["obstacleCells"], out["obstaclesSeen"] = len(self.world.noFly), len(self.liveMap.noFly)

@@ -236,7 +236,7 @@ class CutHunt(Inflate):
             return None
         here = drone.position
         travel = self.SCORE == "travel"
-        occupied = {d.position for d in self.drones if d is not drone}  # see Inflate.best_leg
+        occupied = self.blocked_cells(drone)  # see Inflate.best_leg
         noFly = self.grid.noFly  # legs stop at known obstacles
         nearest = sorted((c for c in cells if c not in occupied and c not in noFly), key=lambda c: (self.steps(here, c), c[1], c[0]))[:self.CANDIDATES]
 
