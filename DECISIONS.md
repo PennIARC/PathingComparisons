@@ -129,6 +129,13 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
   - Inflate gets a setting with both options: "explore at 1" (one pass counts as provisionally clear while bisecting; only the final band is re-flown to N) and "N everywhere".
 - Noise is keyed by (map seed, cell, look number) so every algorithm gets the same luck.
 - Benchmarks keep ticks as the score and add columns for runs whose claimed clearance exceeds the true one and runs whose path crosses a mine.
+- Implementation calls made without asking (change any of these if wrong):
+  - a new pass starts on a heading change, on a new Inflate leg, or when a drone switches from travel to scanning; a drone also has to have moved since it last read a cell, so hovering or turning on the spot gives no free looks;
+  - the step into an Inflate leg's start is a scanning step (otherwise a one-cell leg is reached blind and never read, which hung sweepband);
+  - with 8-way moves the turn penalty charges a 45 degree turn the same as a 90 degree one;
+  - sweepband uses Inflate's settings for its second phase (class defaults until it is benchmarked);
+  - heuristic_grid only tries both EXPLORE options when passesNeeded > 1, since they behave the same with one pass.
+- Finding (ablation, 10 seeds, 40x75): the confounder that decides bous vs Inflate is the number of passes each cell needs. With the artifact model minus passes (1 pass) bous wins 442 vs 549 ticks at 2.25%; minus any other single setting Inflate still wins. Hit rate on its own barely matters; what costs bous is having to sweep the whole field twice while Inflate re-flies only the band.
 
 ## Global CLAUDE.md (2026-11-21)
 
