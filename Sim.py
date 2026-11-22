@@ -94,6 +94,16 @@ class Simulation:
         self.sensing[name] = value
         self.reset()
 
+    def set_drones(self, count):
+        """Changes the number of drones and resets on the same map."""
+        self.numDrones = count
+        self.reset()
+
+    def set_spawn(self, spawn):
+        """Changes where the drones start (Drones.SPAWNS) and resets on the same map."""
+        self.spawn = spawn
+        self.reset()
+
     def set_turn_penalty(self, penalty):
         """Changes the turn penalty and resets on the same map."""
         self.turnPenalty = penalty

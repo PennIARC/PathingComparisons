@@ -854,3 +854,19 @@ class PruneSweepFocus(PruneSweep):
 
 
 ALGS.update({"prunesweep": PruneSweep, "prunesweep-focus": PruneSweepFocus, "cuthunt": CutHunt})
+
+# The best settings found so far for each algorithm, loaded by the visualizer when you switch to it. Class defaults stay
+# as they were so old benchmark numbers still reproduce.
+#   inflate / sweepband: btb-suite-v1 part B (42 configs x 12 scenarios): slabs + LEVEL top + artifact score ranked first;
+#                        side weight 0.5 by map halves and EXPLORE all were fixed there (both near-neutral in screening).
+#   prunesweep: btb-suite-v1 part C: PASSES band matters, FOCUS/GROUP_PENALTY/GAP within ~1%; FOCUS auto picks path
+#               when cells need several passes (where it won locally).
+#   cuthunt: its own benchmark (hunt cells weighted 2 in every drone's pool), EXPLORE all.
+BEST_SETTINGS = {
+    "inflate": {"SCORE": "artifact", "SHARE": "slabs", "LEVEL": "top", "EXPLORE": "all", "SIDE_WEIGHT": 0.5, "SIDE_MODE": "map"},
+    "sweepband": {"SCORE": "artifact", "SHARE": "slabs", "LEVEL": "top", "EXPLORE": "all", "SIDE_WEIGHT": 0.5, "SIDE_MODE": "map"},
+    "prunesweep": {"FOCUS": "auto", "PASSES": "band", "ASSIGN": "groups", "OVERLAP": True, "GROUP_PENALTY": 20, "GAP": 3},
+    "prunesweep-focus": {"FOCUS": "path", "PASSES": "band"},
+    "cuthunt": {"EXPLORE": "all", "HUNTERS": 0, "CUT_WEIGHT": 2.0, "MAX_MINES": 2},
+    "bous": {},
+}

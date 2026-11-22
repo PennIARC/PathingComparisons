@@ -19,6 +19,10 @@ HEADER_LINE = (3, 2)  # underline thickness of a top-level section header, then 
 NOTE_COLOR = (120, 126, 140)      # what a setting does
 OPTION_NOTE_COLOR = (170, 176, 190)  # what the selected option does
 TAB_ON_COLOR = (58, 74, 120)         # the selected tab, and the benchmark row for the current settings
+BUTTON_PAD = 28   # px of space around a button's text; buttons are only as wide as their text needs
+BUTTON_MIN = 100  # px, narrowest a button gets
+TAB_PAD = 18      # px of space around a tab's text
+TAB_MIN = 52      # px, narrowest a tab gets
 
 
 def _label(value):
@@ -47,10 +51,17 @@ def _box(surface, rect, hover):
 
 
 class Button(Widget):
-    """A button. `on_press()` runs on click; whatever it returns is passed back to the caller."""
+    """A button, as wide as its text needs. `on_press()` runs on click; whatever it returns is passed back to the caller."""
+
+    small = False
 
     def __init__(self, label, on_press):
         self.label, self.on_press = label, on_press
+
+    def layout(self, x, y, width):
+        w = max(BUTTON_MIN, self.font.size(_label(self.label))[0] + BUTTON_PAD)
+        self.rect = pygame.Rect(x, y, min(width, w), ROW_H)
+        return ROW_H
 
     def draw(self, surface, font, mouse):
         _box(surface, self.rect, self.rect.collidepoint(mouse))
@@ -61,16 +72,18 @@ class Button(Widget):
 
 
 class Row(Widget):
-    """Widgets side by side, sharing the width equally."""
+    """Widgets side by side from the left, each taking only the width it needs (at most an equal share)."""
 
     def __init__(self, *widgets):
         self.widgets = widgets
 
     def layout(self, x, y, width):
-        w = (width - GAP * (len(self.widgets) - 1)) / len(self.widgets)
-        for i, widget in enumerate(self.widgets):
-            widget.layout(round(x + i * (w + GAP)), y, round(w))
-        self.rect = pygame.Rect(x, y, width, ROW_H)
+        share = (width - GAP * (len(self.widgets) - 1)) / len(self.widgets)
+        left = x
+        for widget in self.widgets:
+            widget.layout(left, y, round(share))
+            left = widget.rect.right + GAP
+        self.rect = pygame.Rect(x, y, left - GAP - x, ROW_H)
         return ROW_H
 
     def draw(self, surface, font, mouse):
@@ -85,12 +98,15 @@ class Row(Widget):
 
 
 class Stepper(Widget):
-    """"-" and "+" buttons around a readout. `on_step(delta)` gets -1 or +1."""
+    """"-" and "+" buttons around a readout, as wide as the readout needs. `on_step(delta)` gets -1 or +1."""
+
+    small = False
 
     def __init__(self, label, on_step, minus="-", plus="+"):
         self.label, self.on_step, self.signs = label, on_step, (minus, plus)
 
     def layout(self, x, y, width):
+        width = min(width, self.font.size(_label(self.label) + "00")[0] + 2 * ROW_H + 24)
         self.rect = pygame.Rect(x, y, width, ROW_H)
         self.minus = pygame.Rect(x, y, ROW_H, ROW_H)
         self.plus = pygame.Rect(x + width - ROW_H, y, ROW_H, ROW_H)
@@ -123,6 +139,7 @@ class Choice(Widget):
     def layout(self, x, y, width):
         label_h = self.tab_font.get_height() + 10
         w = (width - 3 * (len(self.options) - 1)) / len(self.options)
+        w = min(w, max(TAB_MIN, max(self.tab_font.size(self.short(o))[0] for o in self.options) + TAB_PAD))
         self.tabs = [pygame.Rect(round(x + i * (w + 3)), y + label_h, round(w), ROW_H - 4) for i in range(len(self.options))]
         self.label_y = y + 2
         self.rect = pygame.Rect(x, y, width, label_h + ROW_H - 4)

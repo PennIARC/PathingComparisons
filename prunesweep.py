@@ -72,6 +72,39 @@ class PruneSweep(BasePlanner):
         "GROUP_PENALTY": (0, 5, 10, 20, 40),
         "GAP": (1, 3, 6, 12),
     }
+    # For the visualizer: setting -> (title, what it does, {option: (shown as, what that option does)})
+    SETTING_HELP = {
+        "FOCUS": ("focus", "Whether the best path's band gets flown first.", {
+            "none": ("none", "Every cell that could matter counts the same: a pruned lawnmower."),
+            "path": ("path", "Band cells of the best path come first; the rest get one pass afterwards."),
+            "auto": ("auto", "Path when cells need several passes, none when one look is enough."),
+        }),
+        "ASSIGN": ("assign", "How an idle drone picks its next lane segment.", {
+            "groups": ("groups", "Nearest segment, with a penalty for leaving its own group of lanes."),
+            "rate": ("rate", "The segment with the most cells per tick of flying, trip included."),
+        }),
+        "PASSES": ("passes", "Where cells get the extra passes they need.", {
+            "band": ("band", "Only in the best path's band. Everywhere else one clean look is enough."),
+            "all": ("all", "Every cell that could matter gets every pass."),
+        }),
+        "OVERLAP": ("overlap", "Whether extra passes can start before the first sweep ends.", {
+            True: ("on", "Drones with nothing new to cover start re-flying straight away."),
+            False: ("off", "Extra passes wait until every cell has had its first look."),
+        }),
+        "GROUP_PENALTY": ("group penalty", "Extra ticks charged for taking a segment outside a drone's own lanes.", {
+            0: ("0", "Drones take the nearest segment anywhere."),
+            5: ("5", "A slight preference for a drone's own lanes."),
+            10: ("10", "A clear preference for a drone's own lanes."),
+            20: ("20", "Drones mostly stay in their own lanes."),
+            40: ("40", "Drones leave their own lanes only when those are done."),
+        }),
+        "GAP": ("gap", "Rows that can't matter, in a row, before a lane is split into two segments.", {
+            1: ("1", "Split at any irrelevant row."),
+            3: ("3", "Split at 3 irrelevant rows in a row."),
+            6: ("6", "Split at 6 irrelevant rows in a row."),
+            12: ("12", "Split only at long irrelevant stretches."),
+        }),
+    }
 
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)

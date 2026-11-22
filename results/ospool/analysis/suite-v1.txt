@@ -1,0 +1,255 @@
+runs read: 30500, failed or with problems: 8
+
+== A: winner per world (mean ticks), grouped by passes / scan speed
+  1p 1s 2d lines   sight1  bous   480  cuthun   367  inflat   500  prunes   470  sweepb   480   -> cuthunt
+  1p 1s 2d lines   sight2  bous   262  cuthun   311  inflat   404  prunes   250  sweepb   262   -> prunesweep
+  1p 2s 2d lines   sight1  bous   943  cuthun   472  inflat   576  prunes   924  sweepb   943   -> cuthunt
+  1p 2s 2d lines   sight2  bous   508  cuthun   380  inflat   423  prunes   489  sweepb   508   -> cuthunt
+  1p 3s 2d lines   sight1  bous  1405  cuthun   561  inflat   639  prunes  1380  sweepb  1405   -> cuthunt
+  1p 3s 2d lines   sight2  bous   753  cuthun   409  inflat   454  prunes   720  sweepb   750   -> cuthunt
+  2p 1s 2d lines   sight1  bous  1037  cuthun   421  inflat   581  prunes   684  sweepb   665   -> cuthunt
+  2p 1s 2d lines   sight2  bous   603  cuthun   325  inflat   465  prunes   438  sweepb   412   -> cuthunt
+  2p 2s 2d lines   sight1  bous  2040  cuthun   648  inflat   776  prunes  1195  sweepb  1228   -> cuthunt
+  2p 2s 2d lines   sight2  bous  1172  cuthun   471  inflat   487  prunes   745  sweepb   747   -> cuthunt
+  2p 3s 2d lines   sight1  bous  3037  cuthun   724  inflat   851  prunes  1749  sweepb  1782   -> cuthunt
+  2p 3s 2d lines   sight2  bous  1742  cuthun   474  inflat   507  prunes  1055  sweepb  1064   -> cuthunt
+  3p 1s 2d lines   sight1  bous  1186  cuthun   464  inflat   574  prunes   737  sweepb   709   -> cuthunt
+  3p 1s 2d lines   sight2  bous   703  cuthun   367  inflat   437  prunes   459  sweepb   445   -> cuthunt
+  3p 2s 2d lines   sight1  bous  2335  cuthun   669  inflat   805  prunes  1354  sweepb  1296   -> cuthunt
+  3p 2s 2d lines   sight2  bous  1372  cuthun   480  inflat   532  prunes   821  sweepb   810   -> cuthunt
+  3p 3s 2d lines   sight1  bous  3484  cuthun   799  inflat   939  prunes  1949  sweepb  1865   -> cuthunt
+  3p 3s 2d lines   sight2  bous  2042  cuthun   532  inflat   560  prunes  1166  sweepb  1144   -> cuthunt
+  1p 1s 3d lines   sight1  bous   337  cuthun   327  inflat   443  prunes   312  sweepb   337   -> prunesweep
+  1p 1s 3d lines   sight2  bous   188  cuthun   275  inflat   311  prunes   193  sweepb   188   -> sweepband
+  1p 2s 3d lines   sight1  bous   656  cuthun   468  inflat   529  prunes   622  sweepb   658   -> cuthunt
+  1p 2s 3d lines   sight2  bous   359  cuthun   356  inflat   371  prunes   380  sweepb   359   -> cuthunt
+  1p 3s 3d lines   sight1  bous   973  cuthun   576  inflat   564  prunes   921  sweepb   976   -> inflate
+  1p 3s 3d lines   sight2  bous   530  cuthun   422  inflat   373  prunes   550  sweepb   530   -> inflate
+  2p 1s 3d lines   sight1  bous   620  cuthun   384  inflat   492  prunes   467  sweepb   499   -> cuthunt
+  2p 1s 3d lines   sight2  bous   426  cuthun   294  inflat   321  prunes   315  sweepb   332   -> cuthunt
+  2p 2s 3d lines   sight1  bous  1214  cuthun   586  inflat   655  prunes   844  sweepb   903   -> cuthunt
+  2p 2s 3d lines   sight2  bous   827  cuthun   413  inflat   411  prunes   539  sweepb   596   -> inflate
+  2p 3s 3d lines   sight1  bous  1808  cuthun   691  inflat   701  prunes  1175  sweepb  1304   -> cuthunt
+  2p 3s 3d lines   sight2  bous  1229  cuthun   480  inflat   422  prunes   751  sweepb   837   -> inflate
+  3p 1s 3d lines   sight1  bous  1043  cuthun   422  inflat   496  prunes   546  sweepb   539   -> cuthunt
+  3p 1s 3d lines   sight2  bous   592  cuthun   322  inflat   329  prunes   349  sweepb   365   -> cuthunt
+  3p 2s 3d lines   sight1  bous  2046  cuthun   649  inflat   676  prunes   973  sweepb   955   -> cuthunt
+  3p 2s 3d lines   sight2  bous  1153  cuthun   454  inflat   454  prunes   613  sweepb   639   -> cuthunt
+  3p 3s 3d lines   sight1  bous  3062  cuthun   724  inflat   721  prunes  1368  sweepb  1367   -> inflate
+  3p 3s 3d lines   sight2  bous  1716  cuthun   522  inflat   493  prunes   840  sweepb   877   -> inflate
+  1p 1s 4d lines   sight1  bous   253  cuthun   330  inflat   464  prunes   245  sweepb   253   -> prunesweep
+  1p 1s 4d lines   sight2  bous   117  cuthun   275  inflat   260  prunes   112  sweepb   117   -> prunesweep
+  1p 2s 4d lines   sight1  bous   495  cuthun   455  inflat   492  prunes   489  sweepb   497   -> cuthunt
+  1p 2s 4d lines   sight2  bous   220  cuthun   344  inflat   361  prunes   213  sweepb   224   -> prunesweep
+  1p 3s 4d lines   sight1  bous   734  cuthun   547  inflat   544  prunes   731  sweepb   741   -> inflate
+  1p 3s 4d lines   sight2  bous   324  cuthun   394  inflat   360  prunes   312  sweepb   321   -> prunesweep
+  2p 1s 4d lines   sight1  bous   546  cuthun   346  inflat   503  prunes   370  sweepb   404   -> cuthunt
+  2p 1s 4d lines   sight2  bous   286  cuthun   310  inflat   278  prunes   242  sweepb   259   -> prunesweep
+  2p 2s 4d lines   sight1  bous  1077  cuthun   552  inflat   594  prunes   690  sweepb   726   -> cuthunt
+  2p 2s 4d lines   sight2  bous   562  cuthun   424  inflat   409  prunes   427  sweepb   426   -> inflate
+  2p 3s 4d lines   sight1  bous  1607  cuthun   647  inflat   637  prunes   939  sweepb  1055   -> inflate
+  2p 3s 4d lines   sight2  bous   834  cuthun   462  inflat   445  prunes   584  sweepb   587   -> inflate
+  3p 1s 4d lines   sight1  bous   696  cuthun   391  inflat   500  prunes   409  sweepb   436   -> cuthunt
+  3p 1s 4d lines   sight2  bous   386  cuthun   331  inflat   297  prunes   287  sweepb   279   -> sweepband
+  3p 2s 4d lines   sight1  bous  1384  cuthun   562  inflat   671  prunes   761  sweepb   767   -> cuthunt
+  3p 2s 4d lines   sight2  bous   760  cuthun   466  inflat   436  prunes   489  sweepb   457   -> inflate
+  3p 3s 4d lines   sight1  bous  2043  cuthun   688  inflat   696  prunes  1055  sweepb  1085   -> cuthunt
+  3p 3s 4d lines   sight2  bous  1134  cuthun   530  inflat   445  prunes   634  sweepb   635   -> inflate
+  1p 1s 6d lines   sight1  bous   178  cuthun   307  inflat   430  prunes   169  sweepb   178   -> prunesweep
+  1p 1s 6d lines   sight2  bous   113  cuthun   251  inflat   201  prunes   120  sweepb   116   -> bous
+  1p 2s 6d lines   sight1  bous   350  cuthun   441  inflat   484  prunes   343  sweepb   350   -> prunesweep
+  1p 2s 6d lines   sight2  bous   212  cuthun   357  inflat   305  prunes   205  sweepb   212   -> prunesweep
+  1p 3s 6d lines   sight1  bous   522  cuthun   521  inflat   511  prunes   509  sweepb   522   -> prunesweep
+  1p 3s 6d lines   sight2  bous   306  cuthun   394  inflat   315  prunes   295  sweepb   310   -> prunesweep
+  2p 1s 6d lines   sight1  bous   400  cuthun   351  inflat   437  prunes   283  sweepb   331   -> prunesweep
+  2p 1s 6d lines   sight2  bous   242  cuthun   297  inflat   231  prunes   170  sweepb   231   -> prunesweep
+  2p 2s 6d lines   sight1  bous   783  cuthun   518  inflat   554  prunes   526  sweepb   575   -> cuthunt
+  2p 2s 6d lines   sight2  bous   477  cuthun   421  inflat   401  prunes   333  sweepb   403   -> prunesweep
+  2p 3s 6d lines   sight1  bous  1157  cuthun   611  inflat   615  prunes   715  sweepb   810   -> cuthunt
+  2p 3s 6d lines   sight2  bous   702  cuthun   460  inflat   383  prunes   440  sweepb   561   -> inflate
+  3p 1s 6d lines   sight1  bous   543  cuthun   340  inflat   462  prunes   331  sweepb   367   -> prunesweep
+  3p 1s 6d lines   sight2  bous   338  cuthun   318  inflat   258  prunes   201  sweepb   255   -> prunesweep
+  3p 2s 6d lines   sight1  bous  1065  cuthun   584  inflat   565  prunes   574  sweepb   643   -> inflate
+  3p 2s 6d lines   sight2  bous   665  cuthun   456  inflat   395  prunes   372  sweepb   441   -> prunesweep
+  3p 3s 6d lines   sight1  bous  1599  cuthun   665  inflat   630  prunes   776  sweepb   880   -> inflate
+  3p 3s 6d lines   sight2  bous   993  cuthun   483  inflat   378  prunes   486  sweepb   602   -> inflate
+  1p 1s 2d ramp    sight1  bous   373  cuthun   537  inflat   531  prunes   366  sweepb   373   -> prunesweep
+  1p 1s 2d ramp    sight2  bous   235  cuthun   399  inflat   396  prunes   228  sweepb   233   -> prunesweep
+  1p 2s 2d ramp    sight1  bous   732  cuthun   872  inflat   884  prunes   730  sweepb   732   -> prunesweep
+  1p 2s 2d ramp    sight2  bous   454  cuthun   603  inflat   596  prunes   442  sweepb   452   -> prunesweep
+  1p 3s 2d ramp    sight1  bous  1091  cuthun  1035  inflat  1068  prunes  1080  sweepb  1091   -> cuthunt
+  1p 3s 2d ramp    sight2  bous   671  cuthun   682  inflat   655  prunes   652  sweepb   671   -> prunesweep
+  2p 1s 2d ramp    sight1  bous  1069  cuthun   704  inflat   696  prunes   625  sweepb   836   -> prunesweep
+  2p 1s 2d ramp    sight2  bous   591  cuthun   459  inflat   487  prunes   391  sweepb   512   -> prunesweep
+  2p 2s 2d ramp    sight1  bous  2102  cuthun  1148  inflat  1101  prunes  1146  sweepb  1495   -> inflate
+  2p 2s 2d ramp    sight2  bous  1154  cuthun   783  inflat   723  prunes   699  sweepb   902   -> prunesweep
+  2p 3s 2d ramp    sight1  bous  3135  cuthun  1439  inflat  1408  prunes  1642  sweepb  2103   -> inflate
+  2p 3s 2d ramp    sight2  bous  1712  cuthun   830  inflat   801  prunes   972  sweepb  1254   -> inflate
+  3p 1s 2d ramp    sight1  bous  1360  cuthun   834  inflat   808  prunes   755  sweepb   980   -> prunesweep
+  3p 1s 2d ramp    sight2  bous   818  cuthun   566  inflat   536  prunes   478  sweepb   610   -> prunesweep
+  3p 2s 2d ramp    sight1  bous  2675  cuthun  1284  inflat  1268  prunes  1420  sweepb  1701   -> inflate
+  3p 2s 2d ramp    sight2  bous  1605  cuthun   865  inflat   801  prunes   852  sweepb  1022   -> inflate
+  3p 3s 2d ramp    sight1  bous  3990  cuthun  1595  inflat  1511  prunes  2024  sweepb  2363   -> inflate
+  3p 3s 2d ramp    sight2  bous  2370  cuthun   940  inflat   897  prunes  1180  sweepb  1391   -> inflate
+  1p 1s 3d ramp    sight1  bous   316  cuthun   418  inflat   414  prunes   299  sweepb   320   -> prunesweep
+  1p 1s 3d ramp    sight2  bous   196  cuthun   298  inflat   302  prunes   187  sweepb   196   -> prunesweep
+  1p 2s 3d ramp    sight1  bous   653  cuthun   659  inflat   663  prunes   616  sweepb   651   -> prunesweep
+  1p 2s 3d ramp    sight2  bous   379  cuthun   515  inflat   481  prunes   370  sweepb   379   -> prunesweep
+  1p 3s 3d ramp    sight1  bous   971  cuthun   799  inflat   790  prunes   894  sweepb   971   -> inflate
+  1p 3s 3d ramp    sight2  bous   563  cuthun   573  inflat   532  prunes   537  sweepb   569   -> inflate
+  2p 1s 3d ramp    sight1  bous   745  cuthun   572  inflat   534  prunes   415  sweepb   621   -> prunesweep
+  2p 1s 3d ramp    sight2  bous   430  cuthun   391  inflat   393  prunes   292  sweepb   410   -> prunesweep
+  2p 2s 3d ramp    sight1  bous  1463  cuthun   877  inflat   824  prunes   767  sweepb  1122   -> prunesweep
+  2p 2s 3d ramp    sight2  bous   829  cuthun   610  inflat   540  prunes   525  sweepb   706   -> prunesweep
+  2p 3s 3d ramp    sight1  bous  2177  cuthun  1137  inflat  1016  prunes  1098  sweepb  1552   -> inflate
+  2p 3s 3d ramp    sight2  bous  1248  cuthun   686  inflat   609  prunes   738  sweepb   975   -> inflate
+  3p 1s 3d ramp    sight1  bous  1049  cuthun   629  inflat   577  prunes   516  sweepb   724   -> prunesweep
+  3p 1s 3d ramp    sight2  bous   639  cuthun   420  inflat   433  prunes   339  sweepb   501   -> prunesweep
+  3p 2s 3d ramp    sight1  bous  2058  cuthun   973  inflat   964  prunes   951  sweepb  1271   -> prunesweep
+  3p 2s 3d ramp    sight2  bous  1246  cuthun   705  inflat   602  prunes   610  sweepb   791   -> inflate
+  3p 3s 3d ramp    sight1  bous  3068  cuthun  1187  inflat  1157  prunes  1331  sweepb  1714   -> inflate
+  3p 3s 3d ramp    sight2  bous  1853  cuthun   779  inflat   659  prunes   855  sweepb  1053   -> inflate
+  1p 1s 4d ramp    sight1  bous   235  cuthun   356  inflat   362  prunes   221  sweepb   234   -> prunesweep
+  1p 1s 4d ramp    sight2  bous   139  cuthun   298  inflat   286  prunes   136  sweepb   140   -> prunesweep
+  1p 2s 4d ramp    sight1  bous   459  cuthun   586  inflat   591  prunes   432  sweepb   459   -> prunesweep
+  1p 2s 4d ramp    sight2  bous   274  cuthun   492  inflat   429  prunes   268  sweepb   274   -> prunesweep
+  1p 3s 4d ramp    sight1  bous   676  cuthun   712  inflat   663  prunes   639  sweepb   683   -> prunesweep
+  1p 3s 4d ramp    sight2  bous   408  cuthun   547  inflat   443  prunes   396  sweepb   408   -> prunesweep
+  2p 1s 4d ramp    sight1  bous   607  cuthun   487  inflat   463  prunes   330  sweepb   500   -> prunesweep
+  2p 1s 4d ramp    sight2  bous   301  cuthun   348  inflat   351  prunes   229  sweepb   315   -> prunesweep
+  2p 2s 4d ramp    sight1  bous  1196  cuthun   746  inflat   697  prunes   584  sweepb   887   -> prunesweep
+  2p 2s 4d ramp    sight2  bous   587  cuthun   579  inflat   487  prunes   418  sweepb   516   -> prunesweep
+  2p 3s 4d ramp    sight1  bous  1785  cuthun   951  inflat   834  prunes   831  sweepb  1246   -> prunesweep
+  2p 3s 4d ramp    sight2  bous   873  cuthun   653  inflat   562  prunes   569  sweepb   706   -> inflate
+  3p 1s 4d ramp    sight1  bous   793  cuthun   515  inflat   506  prunes   410  sweepb   578   -> prunesweep
+  3p 1s 4d ramp    sight2  bous   438  cuthun   398  inflat   381  prunes   264  sweepb   377   -> prunesweep
+  3p 2s 4d ramp    sight1  bous  1556  cuthun   837  inflat   799  prunes   740  sweepb   968   -> prunesweep
+  3p 2s 4d ramp    sight2  bous   861  cuthun   610  inflat   510  prunes   465  sweepb   585   -> prunesweep
+  3p 3s 4d ramp    sight1  bous  2327  cuthun  1059  inflat   976  prunes  1014  sweepb  1344   -> inflate
+  3p 3s 4d ramp    sight2  bous  1286  cuthun   708  inflat   593  prunes   680  sweepb   775   -> inflate
+  1p 1s 6d ramp    sight1  bous   166  cuthun   327  inflat   331  prunes   160  sweepb   164   -> prunesweep
+  1p 1s 6d ramp    sight2  bous   119  cuthun   301  inflat   249  prunes   119  sweepb   119   -> sweepband
+  1p 2s 6d ramp    sight1  bous   328  cuthun   536  inflat   503  prunes   326  sweepb   327   -> prunesweep
+  1p 2s 6d ramp    sight2  bous   229  cuthun   489  inflat   365  prunes   222  sweepb   229   -> prunesweep
+  1p 3s 6d ramp    sight1  bous   485  cuthun   663  inflat   574  prunes   475  sweepb   490   -> prunesweep
+  1p 3s 6d ramp    sight2  bous   336  cuthun   519  inflat   393  prunes   319  sweepb   336   -> prunesweep
+  2p 1s 6d ramp    sight1  bous   453  cuthun   389  inflat   386  prunes   259  sweepb   414   -> prunesweep
+  2p 1s 6d ramp    sight2  bous   277  cuthun   334  inflat   301  prunes   190  sweepb   300   -> prunesweep
+  2p 2s 6d ramp    sight1  bous   894  cuthun   661  inflat   573  prunes   436  sweepb   710   -> prunesweep
+  2p 2s 6d ramp    sight2  bous   541  cuthun   566  inflat   407  prunes   356  sweepb   481   -> prunesweep
+  2p 3s 6d ramp    sight1  bous  1335  cuthun   802  inflat   680  prunes   622  sweepb   981   -> prunesweep
+  2p 3s 6d ramp    sight2  bous   802  cuthun   603  inflat   471  prunes   484  sweepb   651   -> inflate
+  3p 1s 6d ramp    sight1  bous   570  cuthun   422  inflat   442  prunes   287  sweepb   529   -> prunesweep
+  3p 1s 6d ramp    sight2  bous   401  cuthun   370  inflat   323  prunes   231  sweepb   352   -> prunesweep
+  3p 2s 6d ramp    sight1  bous  1122  cuthun   728  inflat   661  prunes   532  sweepb   817   -> prunesweep
+  3p 2s 6d ramp    sight2  bous   798  cuthun   611  inflat   428  prunes   400  sweepb   544   -> prunesweep
+  3p 3s 6d ramp    sight1  bous  1675  cuthun   896  inflat   751  prunes   725  sweepb  1094   -> prunesweep
+  3p 3s 6d ramp    sight2  bous  1187  cuthun   651  inflat   480  prunes   549  sweepb   716   -> inflate
+  1p 1s 2d uniform sight1  bous   389  cuthun   536  inflat   504  prunes   391  sweepb   391   -> bous
+  1p 1s 2d uniform sight2  bous   240  cuthun   354  inflat   379  prunes   239  sweepb   242   -> prunesweep
+  1p 2s 2d uniform sight1  bous   763  cuthun   872  inflat   809  prunes   768  sweepb   763   -> bous
+  1p 2s 2d uniform sight2  bous   468  cuthun   567  inflat   532  prunes   459  sweepb   470   -> prunesweep
+  1p 3s 2d uniform sight1  bous  1132  cuthun   975  inflat   990  prunes  1144  sweepb  1137   -> cuthunt
+  1p 3s 2d uniform sight2  bous   697  cuthun   595  inflat   673  prunes   682  sweepb   695   -> cuthunt
+  2p 1s 2d uniform sight1  bous  1069  cuthun   741  inflat   722  prunes   613  sweepb   848   -> prunesweep
+  2p 1s 2d uniform sight2  bous   568  cuthun   500  inflat   454  prunes   402  sweepb   529   -> prunesweep
+  2p 2s 2d uniform sight1  bous  2102  cuthun  1086  inflat  1088  prunes  1135  sweepb  1521   -> cuthunt
+  2p 2s 2d uniform sight2  bous  1110  cuthun   699  inflat   645  prunes   683  sweepb   923   -> inflate
+  2p 3s 2d uniform sight1  bous  3135  cuthun  1322  inflat  1369  prunes  1649  sweepb  2129   -> cuthunt
+  2p 3s 2d uniform sight2  bous  1651  cuthun   816  inflat   741  prunes   965  sweepb  1273   -> inflate
+  3p 1s 2d uniform sight1  bous  1358  cuthun   806  inflat   824  prunes   764  sweepb  1022   -> prunesweep
+  3p 1s 2d uniform sight2  bous   819  cuthun   552  inflat   504  prunes   472  sweepb   643   -> prunesweep
+  3p 2s 2d uniform sight1  bous  2672  cuthun  1251  inflat  1239  prunes  1428  sweepb  1711   -> inflate
+  3p 2s 2d uniform sight2  bous  1597  cuthun   777  inflat   764  prunes   838  sweepb  1060   -> inflate
+  3p 3s 2d uniform sight1  bous  4004  cuthun  1538  inflat  1584  prunes  2099  sweepb  2397   -> cuthunt
+  3p 3s 2d uniform sight2  bous  2375  cuthun   928  inflat   824  prunes  1198  sweepb  1431   -> inflate
+  1p 1s 3d uniform sight1  bous   323  cuthun   374  inflat   395  prunes   311  sweepb   325   -> prunesweep
+  1p 1s 3d uniform sight2  bous   193  cuthun   326  inflat   300  prunes   188  sweepb   193   -> prunesweep
+  1p 2s 3d uniform sight1  bous   659  cuthun   641  inflat   652  prunes   630  sweepb   660   -> prunesweep
+  1p 2s 3d uniform sight2  bous   372  cuthun   491  inflat   435  prunes   372  sweepb   372   -> prunesweep
+  1p 3s 3d uniform sight1  bous   979  cuthun   766  inflat   763  prunes   926  sweepb   983   -> inflate
+  1p 3s 3d uniform sight2  bous   551  cuthun   547  inflat   481  prunes   542  sweepb   551   -> inflate
+  2p 1s 3d uniform sight1  bous   741  cuthun   516  inflat   499  prunes   429  sweepb   613   -> prunesweep
+  2p 1s 3d uniform sight2  bous   402  cuthun   388  inflat   388  prunes   284  sweepb   410   -> prunesweep
+  2p 2s 3d uniform sight1  bous  1452  cuthun   869  inflat   811  prunes   769  sweepb  1122   -> prunesweep
+  2p 2s 3d uniform sight2  bous   789  cuthun   595  inflat   504  prunes   492  sweepb   725   -> prunesweep
+  2p 3s 3d uniform sight1  bous  2164  cuthun  1032  inflat   955  prunes  1110  sweepb  1565   -> inflate
+  2p 3s 3d uniform sight2  bous  1173  cuthun   678  inflat   594  prunes   701  sweepb   979   -> inflate
+  3p 1s 3d uniform sight1  bous  1036  cuthun   621  inflat   577  prunes   530  sweepb   746   -> prunesweep
+  3p 1s 3d uniform sight2  bous   631  cuthun   455  inflat   425  prunes   329  sweepb   485   -> prunesweep
+  3p 2s 3d uniform sight1  bous  2044  cuthun   991  inflat   920  prunes   949  sweepb  1268   -> inflate
+  3p 2s 3d uniform sight2  bous  1224  cuthun   652  inflat   562  prunes   605  sweepb   812   -> inflate
+  3p 3s 3d uniform sight1  bous  3030  cuthun  1151  inflat  1110  prunes  1368  sweepb  1737   -> inflate
+  3p 3s 3d uniform sight2  bous  1820  cuthun   778  inflat   637  prunes   820  sweepb  1094   -> inflate
+  1p 1s 4d uniform sight1  bous   237  cuthun   355  inflat   359  prunes   226  sweepb   237   -> prunesweep
+  1p 1s 4d uniform sight2  bous   142  cuthun   284  inflat   266  prunes   138  sweepb   142   -> prunesweep
+  1p 2s 4d uniform sight1  bous   470  cuthun   541  inflat   553  prunes   450  sweepb   468   -> prunesweep
+  1p 2s 4d uniform sight2  bous   278  cuthun   473  inflat   377  prunes   272  sweepb   278   -> prunesweep
+  1p 3s 4d uniform sight1  bous   694  cuthun   662  inflat   638  prunes   667  sweepb   702   -> inflate
+  1p 3s 4d uniform sight2  bous   413  cuthun   526  inflat   427  prunes   404  sweepb   413   -> prunesweep
+  2p 1s 4d uniform sight1  bous   607  cuthun   450  inflat   438  prunes   339  sweepb   499   -> prunesweep
+  2p 1s 4d uniform sight2  bous   299  cuthun   353  inflat   326  prunes   236  sweepb   330   -> prunesweep
+  2p 2s 4d uniform sight1  bous  1196  cuthun   699  inflat   673  prunes   625  sweepb   887   -> prunesweep
+  2p 2s 4d uniform sight2  bous   584  cuthun   554  inflat   457  prunes   403  sweepb   537   -> prunesweep
+  2p 3s 4d uniform sight1  bous  1785  cuthun   888  inflat   812  prunes   858  sweepb  1248   -> inflate
+  2p 3s 4d uniform sight2  bous   869  cuthun   607  inflat   497  prunes   554  sweepb   713   -> inflate
+  3p 1s 4d uniform sight1  bous   771  cuthun   520  inflat   462  prunes   398  sweepb   606   -> prunesweep
+  3p 1s 4d uniform sight2  bous   447  cuthun   406  inflat   349  prunes   263  sweepb   392   -> prunesweep
+  3p 2s 4d uniform sight1  bous  1519  cuthun   836  inflat   748  prunes   756  sweepb   997   -> inflate
+  3p 2s 4d uniform sight2  bous   880  cuthun   616  inflat   472  prunes   472  sweepb   606   -> prunesweep
+  3p 3s 4d uniform sight1  bous  2266  cuthun  1018  inflat   927  prunes  1058  sweepb  1392   -> inflate
+  3p 3s 4d uniform sight2  bous  1310  cuthun   686  inflat   547  prunes   647  sweepb   806   -> inflate
+  1p 1s 6d uniform sight1  bous   166  cuthun   300  inflat   311  prunes   166  sweepb   165   -> sweepband
+  1p 1s 6d uniform sight2  bous   123  cuthun   266  inflat   228  prunes   126  sweepb   122   -> sweepband
+  1p 2s 6d uniform sight1  bous   321  cuthun   508  inflat   466  prunes   332  sweepb   326   -> bous
+  1p 2s 6d uniform sight2  bous   239  cuthun   446  inflat   349  prunes   239  sweepb   239   -> prunesweep
+  1p 3s 6d uniform sight1  bous   486  cuthun   601  inflat   538  prunes   474  sweepb   486   -> prunesweep
+  1p 3s 6d uniform sight2  bous   354  cuthun   512  inflat   365  prunes   348  sweepb   355   -> prunesweep
+  2p 1s 6d uniform sight1  bous   453  cuthun   387  inflat   362  prunes   261  sweepb   423   -> prunesweep
+  2p 1s 6d uniform sight2  bous   264  cuthun   354  inflat   271  prunes   187  sweepb   300   -> prunesweep
+  2p 2s 6d uniform sight1  bous   894  cuthun   641  inflat   570  prunes   450  sweepb   713   -> prunesweep
+  2p 2s 6d uniform sight2  bous   516  cuthun   515  inflat   394  prunes   350  sweepb   484   -> prunesweep
+  2p 3s 6d uniform sight1  bous  1335  cuthun   760  inflat   652  prunes   632  sweepb   994   -> prunesweep
+  2p 3s 6d uniform sight2  bous   769  cuthun   608  inflat   433  prunes   473  sweepb   665   -> inflate
+  3p 1s 6d uniform sight1  bous   565  cuthun   434  inflat   397  prunes   290  sweepb   534   -> prunesweep
+  3p 1s 6d uniform sight2  bous   402  cuthun   367  inflat   309  prunes   232  sweepb   351   -> prunesweep
+  3p 2s 6d uniform sight1  bous  1113  cuthun   710  inflat   606  prunes   536  sweepb   839   -> prunesweep
+  3p 2s 6d uniform sight2  bous   790  cuthun   588  inflat   418  prunes   386  sweepb   558   -> prunesweep
+  3p 3s 6d uniform sight1  bous  1662  cuthun   885  inflat   736  prunes   742  sweepb  1130   -> inflate
+  3p 3s 6d uniform sight2  bous  1186  cuthun   669  inflat   440  prunes   515  sweepb   733   -> inflate
+
+wins: {'cuthunt': 41, 'prunesweep': 109, 'sweepband': 5, 'inflate': 57, 'bous': 4}
+
+== B: configs ranked by mean log-ticks relative to each scenario's best (0 = best everywhere)
+  slabs/top/artifact           0.108  worst 0.333  scenarios 12
+  blocks/top/travel            0.117  worst 0.290  scenarios 12
+  zones/top/travel             0.141  worst 0.260  scenarios 12
+  global/top/travel            0.148  worst 0.312  scenarios 12
+  blocks/top/artifact          0.148  worst 0.368  scenarios 12
+  finish/top/travel            0.150  worst 0.282  scenarios 12
+  slabs/top/travel             0.159  worst 0.273  scenarios 12
+  halves/top/artifact          0.173  worst 0.358  scenarios 12
+  zones/top/artifact           0.188  worst 0.493  scenarios 12
+  halves/top/travel            0.204  worst 0.460  scenarios 12
+  finish/top/artifact          0.244  worst 0.487  scenarios 12
+  global/top/artifact          0.265  worst 0.661  scenarios 12
+  finish/bisect/travel         0.285  worst 0.648  scenarios 12
+  greedy/top/travel            0.287  worst 0.482  scenarios 12
+  greedy/top/artifact          0.289  worst 0.639  scenarios 12
+
+== C: configs ranked by mean log-ticks relative to each scenario's best (0 = best everywhere)
+  path/band/0/1                0.085  worst 0.267  scenarios 12
+  path/band/20/1               0.085  worst 0.224  scenarios 12
+  path/band/10/12              0.086  worst 0.232  scenarios 12
+  none/band/0/12               0.086  worst 0.236  scenarios 12
+  path/band/20/3               0.088  worst 0.188  scenarios 12
+  path/band/10/1               0.088  worst 0.222  scenarios 12
+  path/band/20/6               0.089  worst 0.218  scenarios 12
+  path/band/40/6               0.089  worst 0.216  scenarios 12
+  path/band/10/6               0.089  worst 0.231  scenarios 12
+  none/band/0/6                0.091  worst 0.241  scenarios 12
+  path/band/0/3                0.091  worst 0.263  scenarios 12
+  path/band/20/12              0.091  worst 0.216  scenarios 12
+  path/band/0/6                0.091  worst 0.274  scenarios 12
+  path/band/40/3               0.092  worst 0.210  scenarios 12
+  auto/band/10/12              0.092  worst 0.232  scenarios 7

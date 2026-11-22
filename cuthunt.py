@@ -58,6 +58,27 @@ class CutHunt(Inflate):
         "CUT_WEIGHT": (0.0, 1.0, 2.0, 4.0),
         "MAX_MINES": (1, 2, 3, 4),
     }
+    SETTING_HELP = {
+        **Inflate.SETTING_HELP,
+        "HUNTERS": ("hunters", "Drones that only hunt the chain of mines that would cap the width.", {
+            0: ("0", "No dedicated hunters: hunt cells join every drone's list instead."),
+            1: ("1", "One drone hunts while the rest scan the band."),
+            2: ("2", "Two drones hunt."),
+            3: ("3", "Three drones hunt."),
+        }),
+        "CUT_WEIGHT": ("cut weight", "How much a hunt cell counts in a band drone's leg score.", {
+            0.0: ("0", "Band drones ignore hunt cells."),
+            1.0: ("1", "A hunt cell counts like a band cell."),
+            2.0: ("2", "A hunt cell counts double."),
+            4.0: ("4", "A hunt cell counts four times."),
+        }),
+        "MAX_MINES": ("max mines", "Hunt only when the chain is this few mines from closing.", {
+            1: ("1", "Hunt only when one mine would close the chain."),
+            2: ("2", "Hunt when up to two mines would close it."),
+            3: ("3", "Hunt when up to three mines would close it."),
+            4: ("4", "Hunt when up to four mines would close it."),
+        }),
+    }
 
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)

@@ -154,3 +154,16 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
   - Artifact sensing: Inflate spends 43% of drone-ticks travelling blind; prunesweep-focus 13%. prunesweep-focus wins on uniform maps (653 / 642 vs Inflate 689 / 664), plain prunesweep on walls-with-gaps maps (664 vs 724).
   - Walls with narrow gaps double Inflate's time under perfect sensing (537 vs bous 250); wider gaps shrink that.
   - The top 5 Inflate configs of the full grid are within noise of each other: side weight barely matters.
+
+## OSPool results and the visualizer catch-up (2026-11-22, night)
+
+- OSPool runs: btb-morris-v1 (18,900 runs) and v2 (23,100) screened 20-29 world and algorithm factors; btb-suite-v1 (30,576) mapped the winner over the decisive world factors and ranked Inflate and prunesweep settings. Analyses in results/ospool/analysis/.
+- Findings:
+  - No method wins everywhere. Cheap cells (1 pass or fast scanning): prunesweep wins. Expensive cells (3 passes and slow scanning): Inflate wins. More drones favour prunesweep; walls-with-gaps maps favour cuthunt.
+  - Mean ticks relative to each world's best: prunesweep 1.15, inflate 1.21, cuthunt 1.26, sweepband 1.35, bous 1.77; every method is 2.5x off the best somewhere.
+  - Miss rate on its own barely matters; having to look again (passes) does.
+  - Inflate: LEVEL "top" beats the artifact's bisection in all of the top 12 configs; best slabs / top / artifact score. Prunesweep: PASSES "band" matters, the rest within ~1%.
+- Bugs found by the OSPool runs and fixed: a finish re-match livelock, two multi-pass leg livelocks (Inflate and cuthunt), and 3x3 footprints hard-coded in prunesweep and cuthunt.
+- Visualizer brought up to date: switching algorithm loads algs.BEST_SETTINGS (from the OSPool results; class defaults unchanged so old numbers reproduce); every algorithm with settings gets its own settings section (prunesweep and cuthunt now have help text); the sensing section is now "Drones and sensing" with sight, drone count and spawn layout.
+- The user asked for buttons and tabs no wider than their text and a wider panel (380 -> 460 px).
+- Open caveats before the next overnight run: part A ran Inflate with bisection (weaker); everything was on the 40x75 field, not 40x150; hit rate was tied to passes; 20 seeds per world.

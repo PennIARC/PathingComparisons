@@ -10,7 +10,7 @@ import pygame
 import panel
 from Sim import ARTIFACT_SENSING, MAP_KINDS, SENSING, Simulation
 import clearance
-from algs import ALGS, Inflate
+from algs import ALGS, BEST_SETTINGS, Inflate
 from palette import (BACKGROUND_COLOR, CURSOR_COLOR, DONE_PATH_COLOR, FPS_COLOR, MINE_COLOR, OPTIMAL_COLOR, PATH_COLOR, SEEN_COLOR,
                      TEXT_COLOR, UNSEEN_COLOR)
 from text import drawText
@@ -24,7 +24,7 @@ SCALE_DOWN_FACTOR = 1   # draw at full resolution: the 40 x 150 field needs ever
 PADDING = 20            # px (in scaled-down space) kept clear around each grid
 TITLE_H = 16            # px above each grid for its title
 BAR_H = 20              # px kept clear below the grids
-PANEL_W = 380           # width of the control panel on the right
+PANEL_W = 460           # width of the control panel on the right
 TILE_GAP = 1            # px between cells, which is what makes the grid visible
 STEPS_PER_SECOND = 80   # auto-step speed while playing
 BAND_OPACITY = 0.3         # how strongly a path's clearance band tints its cells
@@ -46,7 +46,9 @@ SENSING_OPTIONS = {  # SENSING setting -> (title, tabs, what it does)
     "passesNeeded": ("passes", (1, 2, 3), "Clean passes every cell near the final path needs before it can be declared."),
     "scanSlow": ("scan speed", (1, 2), "Ticks per cell while scanning. At 2, drones fly blind at full speed between scans."),
     "eightWay": ("moves", (False, True), "4-way moves with diamond clearance, or 8-way with square clearance (diagonals cost 1.41)."),
+    "sight": ("sight", (1, 2), "How far a drone sees: 1 reads the 3x3 around it, 2 reads 5x5."),
 }
+DRONE_COUNTS = (2, 3, 4, 6)  # tabs of the drone-count setting
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
 ALG_TABS = {"inflate": "infl", "bous": "bous", "sweepband": "swpb", "prunesweep": "prun", "prunesweep-focus": "prnF", "cuthunt": "cut"}
 ALG_HELP = {  # what each algorithm does, shown under the algorithm picker
@@ -424,10 +426,10 @@ def main():
         return described(panel.Slider(lambda: label(sim.mapParams[name]), sim.mapParams[name], low, high, step,
                                       lambda value: stopped(sim.set_map_param)(name, value)), what)
 
-    def inflate_setting(name):
-        """A described Choice over one of Inflate's SETTINGS."""
-        title, what, options = Inflate.SETTING_HELP[name]
-        choice = panel.Choice(lambda: f"{title}: {options[getattr(sim.planner, name)][0]}", list(Inflate.SETTINGS[name]),
+    def alg_setting(cls, name):
+        """A described Choice over one of an algorithm's SETTINGS (shown only while that algorithm runs)."""
+        title, what, options = cls.SETTING_HELP[name]
+        choice = panel.Choice(lambda: f"{title}: {options[getattr(sim.planner, name)][0]}", list(cls.SETTINGS[name]),
                               lambda: getattr(sim.planner, name), lambda value: stopped(sim.set_alg_setting)(name, value),
                               lambda value: abbreviate(options[value][0]))
         return described(choice, what, lambda: options[getattr(sim.planner, name)][1])
@@ -435,7 +437,9 @@ def main():
     results = load_benchmarks()
 
     def best_settings(alg):
-        """The settings of the fastest clean benchmarked config for `alg`, or {} if none was benchmarked."""
+        """algs.BEST_SETTINGS for `alg`, else the fastest clean config in the benchmark table, else {}."""
+        if alg in BEST_SETTINGS:
+            return dict(BEST_SETTINGS[alg])
         ranked = results["ranked"] if results else []
         return next((dict(c["settings"]) for c in ranked if c["alg"] == alg and c["clean"]), {})
 
@@ -480,22 +484,27 @@ def main():
                             "Median length of a vertical line. Lengths run from 2 below it to 3 above."),
             ], visible=lambda: sim.mapKind == "lines"),
         ], open=False),
-        panel.Section("Sensing", [
+        panel.Section("Drones and sensing", [
             *described(panel.Row(panel.Button("Perfect", stopped(lambda: set_sensing(SENSING))),
                                  panel.Button("Artifact", stopped(lambda: set_sensing(ARTIFACT_SENSING)))),
                        "Perfect is this sim's original model. Artifact copies the Claude artifact: 90% hits, 2 passes, slow scans, 8-way moves."),
             *[w for name in SENSING_OPTIONS for w in sensing_setting(name)],
+            *described(panel.Choice(lambda: f"drones: {sim.numDrones}", list(DRONE_COUNTS), lambda: sim.numDrones, stopped(sim.set_drones), str),
+                       "How many drones fly."),
+            *described(panel.Choice(lambda: f"start: {sim.spawn}", ["adjacent", "spread"], lambda: sim.spawn, stopped(sim.set_spawn)),
+                       "Where the drones start on the bottom row: side by side in the middle, or spread evenly across it."),
         ], open=False),
         panel.Section("Algorithm", [
             *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(switch_alg), ALG_TABS.get),
-                       "Which search flies the drones. Switching loads its best benchmarked settings.", lambda: ALG_HELP[sim.alg]),
+                       "Which search flies the drones. Switching loads its best settings found so far.", lambda: ALG_HELP[sim.alg]),
             *described(panel.Choice(lambda: f"turn penalty {sim.turnPenalty}", list(TURN_PENALTIES), lambda: sim.turnPenalty,
                                     stopped(sim.set_turn_penalty), str),
                        "Extra ticks a drone sits still for each 90-degree turn. A U-turn costs double."),
             *described(panel.Stepper(lambda: f"clearance cap {sim.maxClearance}", step_cap),
                        "The widest clearance either algorithm aims for. A wider real path gets reported at this width."),
-            panel.Section("Inflate heuristics", [widget for name in Inflate.SETTINGS for widget in inflate_setting(name)],
-                          visible=lambda: sim.alg == "inflate"),
+            *[panel.Section(f"{alg} settings", [w for name in cls.SETTINGS for w in alg_setting(cls, name)],
+                            visible=lambda alg=alg: sim.alg == alg)
+              for alg, cls in ALGS.items() if getattr(cls, "SETTINGS", None) and getattr(cls, "SETTING_HELP", None)],
         ]),
         panel.Section("Benchmarks", [
             panel.Note(lambda: benchmark_note(results)),
