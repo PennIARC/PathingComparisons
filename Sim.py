@@ -9,6 +9,7 @@ from Grid import GRID_HEIGHT, GRID_WIDTH, Grid, MineSet
 import clearance
 import comms as commsmod
 import detection
+import driftbelief
 from algs import ALGS
 
 MINE_RATE = 0.0225   # fraction of the real map's cells that are mines (135 on the 40 x 150 field, as in GridTesting)
@@ -106,6 +107,7 @@ class Simulation:
         # comms.py: the planner's own view and the message queues (None: the planner reads the live map directly)
         self.link = commsmod.Link(self) if commsmod.linked(self.comms) else None
         self.drift = commsmod.Drift(self) if commsmod.drifting(self.comms) else None
+        self.spread = driftbelief.SpreadBelief(self) if driftbelief.spreading(self.comms) else None  # drift-aware belief
         self.planner = self._new_planner()
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
@@ -126,7 +128,7 @@ class Simulation:
         else:
             planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
-        planner.belief = bool(self.detector and self.detector.belief)  # looks = belief in clean-pass equivalents
+        planner.belief = bool(self.detector and self.detector.belief) or bool(self.spread)  # looks = belief in clean-pass equivalents
         planner.releaseAfter, planner.minSep = self.releaseAfter, self.minSep
         planner.passesNeeded, planner.scanSlow, planner.eightWay, planner.sight = (
             self.sensing[k] for k in ("passesNeeded", "scanSlow", "eightWay", "sight"))
@@ -386,6 +388,13 @@ class Simulation:
 
     def sense(self):
         self.sense_obstacles()
+        if self.spread:  # drift-aware belief (driftbelief.py): readings fused in windows that share one position error
+            for drone in self.drones:
+                self.spread.sense(drone, self.drift.offset[drone.index] if self.drift else None)
+            self.spread.flush(self.tick)
+            if self.link:
+                self.link.sync_obstacles()
+            return
         if self.detector:
             for drone in self.drones:
                 self.detector.sense(drone, self.world, self.liveMap, self.drift.offset[drone.index] if self.drift else None)

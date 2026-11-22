@@ -23,6 +23,8 @@ Fixes against drift:
   margin    cells added around every recorded mine in the planner's clearance maps
   lanePitch "tile": lanes 2 * sight + 1 apart (views tile the width); "overlap": 2 * sight apart
             (bous, sweepband and prunesweep lanes)
+  spread    True: a position-uncertainty-aware mine belief instead of trusting the believed cell; keys spreadSigma,
+            spreadWindow, spreadClearP, spreadCover, spreadMineP (see driftbelief.py). Off by default.
 """
 import math
 import random
