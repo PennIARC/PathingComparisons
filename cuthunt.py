@@ -258,7 +258,7 @@ class CutHunt(Inflate):
             for ux, uy in NEIGHBOURS:
                 x, y = start
                 seen, k, last = set(), 0, 0
-                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.passesNeeded > 1 and (x, y) in occupied):
+                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.rereads and (x, y) in occupied):
                     gain = self.footprint(x, y) & cells - seen - seenOnTrip
                     if (x, y) == here and k == 0:
                         gain = set()
