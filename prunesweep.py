@@ -36,6 +36,7 @@ FOCUS
   "path"    cells of the band of the current best level-U path that still lack passesNeeded
             readings come first (Inflate's target, flown as lane segments); the rest of the
             relevant region is flown by drones that find no band segment left to take.
+  "auto"    "path" when cells need more than one pass, else "none" (each won in its own case).
 
 ASSIGN (how an idle drone picks its next segment):
   "groups"  nearest segment, with GROUP_PENALTY ticks added for segments outside its own lane
@@ -64,7 +65,7 @@ class PruneSweep(BasePlanner):
     OVERLAP = True
     FOCUS = "none"
     SETTINGS = {
-        "FOCUS": ("none", "path"),
+        "FOCUS": ("none", "path", "auto"),
         "ASSIGN": ("groups", "rate"),
         "PASSES": ("band", "all"),
         "OVERLAP": (True, False),
@@ -125,7 +126,7 @@ class PruneSweep(BasePlanner):
                         tier2[y, x] = True
         self.pathWidth = U
         tiers = [tier1, tier2]
-        if self.FOCUS == "path":
+        if self.FOCUS == "path" or (self.FOCUS == "auto" and self.passesNeeded > 1):
             focus = np.zeros_like(tier1)
             path = self.candidate_path(U, optimistic)
             if path:

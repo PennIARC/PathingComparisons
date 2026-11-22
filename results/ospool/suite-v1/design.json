@@ -1,0 +1,153 @@
+{
+ "grid": {
+  "passesNeeded": [
+   1,
+   2,
+   3
+  ],
+  "scanSlow": [
+   1,
+   2,
+   3
+  ],
+  "numDrones": [
+   2,
+   3,
+   4,
+   6
+  ],
+  "mapKind": [
+   "uniform",
+   "ramp",
+   "lines"
+  ],
+  "sight": [
+   1,
+   2
+  ]
+ },
+ "methods": {
+  "bous": [
+   "bous",
+   {}
+  ],
+  "sweepband": [
+   "sweepband",
+   {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_WEIGHT": 0.5,
+    "SIDE_MODE": "map",
+    "EXPLORE": "all"
+   }
+  ],
+  "inflate": [
+   "inflate",
+   {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_WEIGHT": 0.5,
+    "SIDE_MODE": "map",
+    "EXPLORE": "all"
+   }
+  ],
+  "prunesweep": [
+   "prunesweep",
+   {
+    "FOCUS": "auto"
+   }
+  ],
+  "cuthunt": [
+   "cuthunt",
+   {
+    "EXPLORE": "all"
+   }
+  ]
+ },
+ "scenarios": [
+  {
+   "passesNeeded": 2,
+   "scanSlow": 1,
+   "numDrones": 3,
+   "mapKind": "lines",
+   "sight": 1
+  },
+  {
+   "passesNeeded": 1,
+   "scanSlow": 2,
+   "numDrones": 4,
+   "mapKind": "ramp",
+   "sight": 1
+  },
+  {
+   "passesNeeded": 2,
+   "scanSlow": 2,
+   "numDrones": 2,
+   "mapKind": "lines",
+   "sight": 2
+  },
+  {
+   "passesNeeded": 3,
+   "scanSlow": 1,
+   "numDrones": 6,
+   "mapKind": "lines",
+   "sight": 1
+  },
+  {
+   "passesNeeded": 1,
+   "scanSlow": 1,
+   "numDrones": 4,
+   "mapKind": "uniform",
+   "sight": 1
+  },
+  {
+   "passesNeeded": 1,
+   "scanSlow": 1,
+   "numDrones": 6,
+   "mapKind": "uniform",
+   "sight": 1
+  },
+  {
+   "passesNeeded": 3,
+   "scanSlow": 3,
+   "numDrones": 6,
+   "mapKind": "uniform",
+   "sight": 1
+  },
+  {
+   "passesNeeded": 2,
+   "scanSlow": 3,
+   "numDrones": 4,
+   "mapKind": "lines",
+   "sight": 2
+  },
+  {
+   "passesNeeded": 1,
+   "scanSlow": 2,
+   "numDrones": 2,
+   "mapKind": "uniform",
+   "sight": 1
+  },
+  {
+   "passesNeeded": 2,
+   "scanSlow": 1,
+   "numDrones": 6,
+   "mapKind": "ramp",
+   "sight": 2
+  },
+  {
+   "passesNeeded": 3,
+   "scanSlow": 1,
+   "numDrones": 2,
+   "mapKind": "lines",
+   "sight": 2
+  },
+  {
+   "passesNeeded": 1,
+   "scanSlow": 1,
+   "numDrones": 4,
+   "mapKind": "ramp",
+   "sight": 1
+  }
+ ]
+}

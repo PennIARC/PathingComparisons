@@ -59,7 +59,7 @@ error  = logs/job_$(Cluster)_$(Process).err
 
 +JobDurationCategory = "Medium"
 request_cpus   = 1
-request_memory = 1GB
+request_memory = 512MB
 request_disk   = 1GB
 # Exclude Montana's Tempest site (runFindings/README.md lesson 1) and CPUs older than x86-64-v2: numpy 2.x crashed with
 # SIGILL (exit 132) on AMD Opteron 6172 slots in btb-morris-v2. No comment after a value: HTCondor parses it as part of it.
