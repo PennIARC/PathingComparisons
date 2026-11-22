@@ -12,25 +12,38 @@ People walk cardinally, one cell left, right, up or down per step.
 
 Maps are numpy bool arrays indexed [y, x], True where a cell is blocked (a mine,
 or for a pessimistic map, anything not yet seen).
+
+Every function takes `eight`. With eight=True (the Claude artifact's model) the
+person walks 8 ways, a diagonal step costing sqrt(2), and distance to mines is
+Chebyshev, so mines grow as squares instead of diamonds.
 """
 import heapq
+import math
 
 import numpy as np
 from scipy import ndimage
 
 from Grid import NEIGHBOURS
 
+DIAGONALS = ((1, 1), (1, -1), (-1, 1), (-1, -1))
+SQUARE = np.ones((3, 3), dtype=bool)  # ndimage structure joining cells that share a side or a corner
+
 
 def start_cell(width, height):
     return width // 2, height - 1
 
 
-def distance_to_mines(blocked):
-    """int array: each cell's Manhattan distance to the nearest blocked cell or side wall (0 on blocked cells).
+def moves(eight=False):
+    """(dx, dy, cost) of every step the person (or a drone) can take."""
+    return [(dx, dy, 1) for dx, dy in NEIGHBOURS] + ([(dx, dy, math.sqrt(2)) for dx, dy in DIAGONALS] if eight else [])
+
+
+def distance_to_mines(blocked, eight=False):
+    """int array: each cell's Manhattan (or Chebyshev) distance to the nearest blocked cell or side wall (0 on blocked cells).
 
     Peels the free area one ring at a time: a cell survives a round if it and
-    its 4 side neighbours did, with the side walls counting as blocked and the
-    top and bottom edges as free.
+    its 4 side neighbours (all 8 neighbours with eight=True) did, with the side
+    walls counting as blocked and the top and bottom edges as free.
     """
     free = ~blocked
     dist = free.astype(np.int32)
@@ -40,7 +53,8 @@ def distance_to_mines(blocked):
         padded = np.pad(padded, ((0, 0), (1, 1)), constant_values=False)  # side walls
         height, width = free.shape
         survived = np.ones_like(free)
-        for dy, dx in ((1, 1), (0, 1), (2, 1), (1, 0), (1, 2)):
+        offsets = [(dy, dx) for dy in range(3) for dx in range(3)] if eight else ((1, 1), (0, 1), (2, 1), (1, 0), (1, 2))
+        for dy, dx in offsets:
             survived &= padded[dy:dy + height, dx:dx + width]
         free = survived
         k += 1
@@ -48,27 +62,29 @@ def distance_to_mines(blocked):
     return dist
 
 
-def connects(dist, k, start):
-    """True if a cardinal walk from `start` to the top row exists through cells with dist >= k."""
+def connects(dist, k, start, eight=False):
+    """True if a walk from `start` to the top row exists through cells with dist >= k."""
     if dist[start[1], start[0]] < k:
         return False
-    labels, _ = ndimage.label(dist >= k)  # default structure joins cells that share a side
+    labels, _ = ndimage.label(dist >= k, structure=SQUARE if eight else None)  # default structure joins cells that share a side
     return labels[start[1], start[0]] in labels[0]
 
 
-def max_width(dist, start):
+def max_width(dist, start, eight=False):
     """The largest k for which a path gets through: grow the mines ring by ring until none does."""
     k = 0
-    while connects(dist, k + 1, start):
+    while connects(dist, k + 1, start, eight):
         k += 1
     return k
 
 
-def shortest_path(dist, k, start):
-    """Shortest cardinal path from `start` to the top row using only cells with dist >= k, or None.
+def shortest_path(dist, k, start, eight=False):
+    """Shortest path from `start` to the top row using only cells with dist >= k, or None.
 
-    A* with the rows still to go as the heuristic. Returns the cells from start to goal, both included.
+    A* with the rows still to go as the heuristic (every step costs at least 1
+    and climbs at most one row). Returns the cells from start to goal, both included.
     """
+    steps = moves(eight)
     height, width = dist.shape
     ok = (dist >= k).tolist()
     if not ok[start[1]][start[0]]:
@@ -86,38 +102,46 @@ def shortest_path(dist, k, start):
                 path.append(cell)
                 cell = cameFrom[cell]
             return path[::-1]
-        for dx, dy in NEIGHBOURS:
+        for dx, dy, step in steps:
             x, y = cell[0] + dx, cell[1] + dy
-            if 0 <= x < width and 0 <= y < height and ok[y][x] and cost + 1 < best.get((x, y), float("inf")):
-                best[(x, y)] = cost + 1
+            new = cost + step
+            if 0 <= x < width and 0 <= y < height and ok[y][x] and new < best.get((x, y), float("inf")) - 1e-9:
+                best[(x, y)] = new
                 cameFrom[(x, y)] = cell
-                heapq.heappush(frontier, (cost + 1 + y, cost + 1, (x, y)))
+                heapq.heappush(frontier, (new + y, new, (x, y)))
     return None
 
 
-def widest_path(dist, start):
+def widest_path(dist, start, eight=False):
     """(clearance, path): the widest path, and the shortest of those; (0, None) if nothing gets through.
 
     Iterative A*: grow the mines one ring at a time (k = 1, 2, ...) until no path
     gets through, keeping the last level that did.
     """
-    k = max_width(dist, start)
-    return (k, shortest_path(dist, k, start)) if k else (0, None)
+    k = max_width(dist, start, eight)
+    return (k, shortest_path(dist, k, start, eight)) if k else (0, None)
 
 
-def band(path, k, width, height):
-    """Every cell within k - 1 steps (Manhattan) of the path: the cells that must be mine-free for clearance k."""
+def band(path, k, width, height, eight=False):
+    """Every cell within k - 1 steps (Manhattan, or Chebyshev) of the path: the cells that must be mine-free for clearance k."""
     h = k - 1
     cells = set()
     for x, y in path:
         for yy in range(max(0, y - h), min(height, y + h + 1)):
-            reach = h - abs(yy - y)
+            reach = h if eight else h - abs(yy - y)
             for xx in range(max(0, x - reach), min(width, x + reach + 1)):
                 cells.add((xx, yy))
     return cells
 
 
-def path_width(path, mines):
+def path_width(path, mines, eight=False):
     """The width a path actually has on a map: the smallest mine distance along it."""
-    dist = distance_to_mines(mines)
+    dist = distance_to_mines(mines, eight)
     return int(min(dist[y, x] for x, y in path))
+
+
+def path_length(path):
+    """Walking length of a path: 1 per side step, sqrt(2) per diagonal one. None for no path."""
+    if not path:
+        return None
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(path, path[1:]))

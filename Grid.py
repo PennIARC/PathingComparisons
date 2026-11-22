@@ -7,12 +7,13 @@ NEIGHBOURS = ((1, 0), (-1, 0), (0, -1), (0, 1))  # drones move one cell left, ri
 class Cell:
     """One grid cell. Colouring in the visualizer is derived from these params."""
 
-    __slots__ = ("droneAllocationIndex", "searched", "isMine", "visitedBy")
+    __slots__ = ("droneAllocationIndex", "searched", "isMine", "visitedBy", "looks")
 
     def __init__(self):
         self.droneAllocationIndex = None  # index of the drone assigned to this cell, None if unassigned
-        self.searched = False
+        self.searched = False  # looked at at least once
         self.isMine = False
+        self.looks = 0         # readings taken of this cell so far; on a cell not known to be a mine, every one came back clear
         self.visitedBy = []  # indices of the drones that have flown over this cell, in order of first visit
 
 

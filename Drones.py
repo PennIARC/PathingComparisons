@@ -1,5 +1,6 @@
 import copy
 import math
+import random
 
 from palette import DRONE_COLORS
 
@@ -71,11 +72,19 @@ class Drone:
         self.turnLeft = 0       # ticks of that turn still to sit out
         self.turning = False    # spending this tick turning, so it stays put
 
+        # Moving and sensing, when the sim models them (see Sim.py's hitRate, scanSlow and eightWay)
+        self.scanning = True    # reading the cells under it; False means travelling blind at full speed
+        self.clock = 0.0        # ticks banked towards the next step, which costs 1 (sqrt(2) diagonally), times scanSlow when scanning
+        self.ready = True       # banked enough to step this tick
+        self.passId = 0         # goes up on each new pass: a change of heading, or the planner starting a new scan leg
+        self.moves = 0          # steps taken so far
+        self.lastRead = {}      # (x, y) -> (passId, moves) when this drone last read that cell
+
     def clone(self):
         """A copy for the sim's undo history. The shared mine set and pass counts are re-linked by the sim."""
         other = copy.copy(self)
         for name, value in vars(self).items():
-            if isinstance(value, (list, set)):
+            if isinstance(value, (list, set, dict)):
                 setattr(other, name, type(value)(value))
         return other
 
@@ -103,11 +112,24 @@ class Drone:
             self.turnLeft -= 1
             self.turning = True
 
+    def set_scanning(self, scanning):
+        """Switches between scanning and blind travel; starting to scan begins a new pass."""
+        if scanning and not self.scanning:
+            self.new_pass()
+        self.scanning = scanning
+
+    def new_pass(self):
+        self.passId += 1
+
     def advance(self):
         """Moves one cell along the route."""
         previous = self.position
         self.position = self.route.pop(0)
-        self.heading = (self.position[0] - previous[0], self.position[1] - previous[1])
+        heading = (self.position[0] - previous[0], self.position[1] - previous[1])
+        if heading != self.heading:
+            self.new_pass()
+        self.heading = heading
+        self.moves += 1
         self.turnDir = None
         self.trail.append(self.position)
         step = (min(previous, self.position), max(previous, self.position))
@@ -130,16 +152,32 @@ class Drone:
             if grid.in_bounds(x, y)
         ]
 
-    def sense(self, world, liveMap):
-        """Looks at the real map around the drone and records what it sees on the live map."""
+    def sense(self, world, liveMap, hitRate=1.0, seed=0):
+        """Reads the cells around the drone and records the results on the live map.
+
+        A drone reads each cell at most once per pass, and only after it has
+        moved since its last reading of it, so hovering or turning on the spot
+        gives no free looks. A mine is detected with chance `hitRate`; a
+        detection is certain (there are no false alarms), and a miss reads as
+        clear. Whether the n-th reading of a cell misses is fixed by (seed,
+        cell, n), so every algorithm gets the same luck on the same map.
+        """
+        if not self.scanning:
+            return
         for x, y in self.visible_cells(world):
+            last = self.lastRead.get((x, y))
+            if last and (last[0] == self.passId or last[1] == self.moves):
+                continue
+            self.lastRead[(x, y)] = (self.passId, self.moves)
             self.seenCells.add((x, y))
-            isMine = world.cells[y][x].isMine
+            known = liveMap.cells[y][x]
+            if known.isMine:
+                continue
+            isMine = world.cells[y][x].isMine and (hitRate >= 1 or random.Random(f"{seed},{x},{y},{known.looks}").random() < hitRate)
+            known.looks += 1
             if isMine:
                 self.mines.add((x, y))
-            known = liveMap.cells[y][x]
-            if not known.searched or known.isMine != isMine:
-                liveMap.set_cell(x, y, searched=True, isMine=isMine)
+            liveMap.set_cell(x, y, searched=True, isMine=isMine)
 
     # ---------------- Drawing. pygame is imported inside these so the rest of
     # this module works without it when the sim runs headless.

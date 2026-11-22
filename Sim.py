@@ -1,4 +1,5 @@
 """The simulation itself, with no drawing. Run `python3 Sim.py` to run it headless to the end."""
+import math
 import random
 
 import numpy as np
@@ -20,14 +21,22 @@ MAP_PARAMS = {        # defaults for the ramp and lines maps
     "vLines": 12,        # lines: number of vertical lines
     "vLength": 7,        # lines: median vertical line length; actual lengths run from this - 2 to this + 3
 }
+SENSING = {           # how drones sense and move; these defaults are the original perfect-sensing sim
+    "hitRate": 1.0,      # chance one reading detects a mine under the 3 x 3 footprint; a miss reads as clear, a detection is certain
+    "passesNeeded": 1,   # clean readings (one per pass) every cell in the final path's band needs before the path can be declared
+    "scanSlow": 1,       # ticks per cell while scanning; above 1, drones travel blind at 1 tick per cell between scan legs
+    "eightWay": False,   # drones and the person move 8 ways (diagonals cost sqrt(2)) and clearance is Chebyshev
+}
+ARTIFACT_SENSING = {"hitRate": 0.9, "passesNeeded": 2, "scanSlow": 2, "eightWay": True}  # the Claude artifact's model
 LINE_SPACING = 4     # lines: fewest rows between two horizontal lines, so a gap is always reachable from the next one
 PLACE_TRIES = 200    # lines: attempts to fit each line before giving up on it
 
 
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
-                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None):
+                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None, sensing=None):
         self.numDrones = numDrones
+        self.sensing = {**SENSING, **(sensing or {})}  # see SENSING
         self.mapKind = mapKind  # one of MAP_KINDS
         self.mapParams = {**MAP_PARAMS, **(mapParams or {})}
         self.alg = alg  # key into algs.ALGS
@@ -66,6 +75,7 @@ class Simulation:
     def _new_planner(self):
         planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
+        planner.passesNeeded, planner.scanSlow, planner.eightWay = (self.sensing[k] for k in ("passesNeeded", "scanSlow", "eightWay"))
         for name, value in self.algSettings.items():
             if name in getattr(planner, "SETTINGS", {}):
                 setattr(planner, name, value)
@@ -74,6 +84,11 @@ class Simulation:
     def set_alg_setting(self, name, value):
         """Changes one of the planner's SETTINGS and resets on the same map."""
         self.algSettings[name] = value
+        self.reset()
+
+    def set_sensing(self, name, value):
+        """Changes one of the SENSING settings and resets on the same map."""
+        self.sensing[name] = value
         self.reset()
 
     def set_turn_penalty(self, penalty):
@@ -97,7 +112,8 @@ class Simulation:
         for y, row in enumerate(self.world.cells):
             for x, cell in enumerate(row):
                 mines[y, x] = cell.isMine
-        width, path = clearance.widest_path(clearance.distance_to_mines(mines), clearance.start_cell(self.world.width, self.world.height))
+        eight = self.sensing["eightWay"]
+        width, path = clearance.widest_path(clearance.distance_to_mines(mines, eight), clearance.start_cell(self.world.width, self.world.height), eight)
         return {"width": width, "path": path}
 
     def _settings_key(self):
@@ -212,7 +228,7 @@ class Simulation:
 
     def sense(self):
         for drone in self.drones:
-            drone.sense(self.world, self.liveMap)
+            drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed)
 
     def finished(self):
         return self.planner.done
@@ -228,11 +244,17 @@ class Simulation:
             self.history.append(self._snapshot())
         for drone in self.drones:
             drone.start_tick(self.turnPenalty)
+            if not drone.route:
+                drone.clock, drone.ready = 0.0, True
+            elif not drone.turning:  # bank a tick towards the next step; it can't save up beyond one step
+                drone.clock = min(drone.clock + 1, self.step_cost(drone))
+                drone.ready = drone.clock >= self.step_cost(drone) - 1e-9
         moving = self.planner.resolve_moves()
         for drone in self.drones:
             if drone in moving:
+                drone.clock -= self.step_cost(drone)
                 drone.advance()
-            elif drone.route and not drone.turning:
+            elif drone.route and not drone.turning and drone.ready:
                 drone.wait()
         self.record_visits()
         self.sense()
@@ -241,9 +263,16 @@ class Simulation:
         self.version += 1
         return True
 
+    def step_cost(self, drone):
+        """Ticks the drone's next step takes: 1, or sqrt(2) diagonally, times scanSlow while it scans."""
+        (x, y), (nx, ny) = drone.position, drone.route[0]
+        cost = math.sqrt(2) if x != nx and y != ny else 1
+        slow = self.sensing["scanSlow"]
+        return cost * slow if slow > 1 and drone.scanning else cost
+
     def _snapshot(self):
         """Everything step_back() needs to undo a tick. Hand-copied because a generic deep copy is too slow per tick."""
-        cells = [[(c.droneAllocationIndex, c.searched, c.isMine, tuple(c.visitedBy)) for c in row] for row in self.liveMap.cells]
+        cells = [[(c.droneAllocationIndex, c.searched, c.isMine, tuple(c.visitedBy), c.looks) for c in row] for row in self.liveMap.cells]
         return cells, set(self.knownMines), dict(self.cellPasses), [drone.clone() for drone in self.drones], self.planner.get_state()
 
     def step_back(self):
@@ -252,8 +281,8 @@ class Simulation:
             return False
         cells, self.knownMines, self.cellPasses, self.drones, plannerState = self.history.pop()
         for row, savedRow in zip(self.liveMap.cells, cells):
-            for cell, (allocation, searched, isMine, visitedBy) in zip(row, savedRow):
-                cell.droneAllocationIndex, cell.searched, cell.isMine, cell.visitedBy = allocation, searched, isMine, list(visitedBy)
+            for cell, (allocation, searched, isMine, visitedBy, looks) in zip(row, savedRow):
+                cell.droneAllocationIndex, cell.searched, cell.isMine, cell.visitedBy, cell.looks = allocation, searched, isMine, list(visitedBy), looks
         self.liveMap.touch()
         for drone in self.drones:
             drone.mines, drone.passCounts = self.knownMines, self.cellPasses
