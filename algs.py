@@ -659,6 +659,10 @@ class Inflate(BasePlanner):
             if len(other) < len(cells):  # something left on its own side: the other side is discounted
                 weight = dict.fromkeys(other, self.SIDE_WEIGHT)
         pool = [c for c in cells if c not in weight] or list(cells)  # start legs from own-side cells when there are any
+        # never start a leg where another drone sits: it can't be reached, and "next to a parked drone" would count it
+        # as flown without anything being read (a livelock once cells need more than one pass)
+        occupied = {d.position for d in self.drones if d is not drone}
+        pool = [c for c in pool if c not in occupied]
         nearest = sorted(pool, key=lambda c: (self.steps(here, c), c[1], c[0]))[:self.CANDIDATES]
 
         def value(found):
@@ -679,7 +683,9 @@ class Inflate(BasePlanner):
             for ux, uy in NEIGHBOURS:
                 x, y = start
                 seen, k, last = set(), 0, 0
-                while self.grid.in_bounds(x, y):
+                # with several passes, a leg stops short of another drone (else a leg ending on a parked drone counts as
+                # flown without a reading and repeats forever); kept off with one pass so old results stay identical
+                while self.grid.in_bounds(x, y) and not (self.passesNeeded > 1 and (x, y) in occupied):
                     gain = self.footprint(x, y) & cells - seen - seenOnTrip
                     if (x, y) == here and k == 0:
                         gain = set()  # cells around a drone that hasn't moved can't be read again
