@@ -181,3 +181,21 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
 - Release rule: `drone.stuck` counts ticks pausing, waiting behind another drone, or stepping between the last few cells; at releaseAfter (default 15 when death or pauses are on) Inflate / sweepband / cuthunt drop the drone's claims and leg, prunesweep its job, bous hands the rest of its sweep to the nearest drone that isn't pausing (a dead drone's lanes too, for repeat passes).
 - minSep: a drone never ends a tick closer than minSep (Chebyshev) to another and closer than it was, so drones that start adjacent can still part. With minSep > 1 a blocked drone routes round the spacing zones by BFS at once (a single sidestep made it oscillate). benchmark.run_one flags a pair that closes to under minSep.
 - Wind: a step against the wind direction costs slowFactor times the ticks (Sim.step_cost).
+
+## Real-world dose-response results (btb-suite3-v1, 2026-11-22)
+
+8,282 runs: each real-world setting alone, 2 sensor baselines (1 pass; 2 passes at 90%), 4 methods, 20 seeds, 40 x 150,
+4 drones. Score = the 2027 Mission 10 score of the answer at 1200 ticks (7 min). Full table: results/ospool/analysis/suite3-v1.txt.
+- Prunesweep is the most robust: best or near-best score in most rows of both baselines. Bous ties it with a cheap
+  sensor but collapses with 2 passes, pauses, false positives and hard regions (it re-sweeps the whole field).
+- Inflate is fragile under limited comms and turn cost, the two things the 2027 rules make likely (onboard computing
+  only, multirotor turning): with reports every 10 ticks it proves nothing in 7 min (score 14 vs prunesweep 162); turn
+  penalty 5 cuts it to 15% proven. It is the best under detection noise (hard regions, weak footprint edge).
+- Detection realism dominates everything: weak edge + false positives + hard regions leaves nobody proven in 7 min
+  (scores 0-28). Detection quality matters more than the planner.
+- Drift breaks safety for every method (20-160 missed mines per 20 runs at 0.5-2 cells); a margin trades it for width
+  (2-cell margin: no path at all in ~85% of runs). Localisation without RTK is a top real-world risk.
+- Wider footprint (sight 2) helps everyone a lot; altitude with a lower hit rate and only 1 pass misses mines.
+- Small effects: drone spacing, launch stagger, restart penalty alone, 1-2 trees. Pauses and drone death hurt bous most;
+  prunesweep handles them best. Wind against the drones costs ~50% for everyone.
+- 8 real hangs in 8,282 runs (0.1%: bous with realistic edge detection, cuthunt with hard regions or wind).
