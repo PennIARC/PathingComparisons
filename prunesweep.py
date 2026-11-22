@@ -64,8 +64,11 @@ class PruneSweep(BasePlanner):
     PASSES = "band"
     OVERLAP = True
     FOCUS = "none"
+    COVER = "near"
+    COST_SWITCH = 4     # COVER "auto": passesNeeded x scanSlow at or above which only the band is flown
     SETTINGS = {
         "FOCUS": ("none", "path", "auto"),
+        "COVER": ("near", "band", "auto"),
         "ASSIGN": ("groups", "rate"),
         "PASSES": ("band", "all"),
         "OVERLAP": (True, False),
@@ -78,6 +81,11 @@ class PruneSweep(BasePlanner):
             "none": ("none", "Every cell that could matter counts the same: a pruned lawnmower."),
             "path": ("path", "Band cells of the best path come first; the rest get one pass afterwards."),
             "auto": ("auto", "Path when cells need several passes, none when one look is enough."),
+        }),
+        "COVER": ("cover", "Which cells get flown at all.", {
+            "near": ("near", "Every cell that could change the answer gets at least one look."),
+            "band": ("band", "Only the band of the best path still possible, re-picked when a mine turns up (Inflate's target)."),
+            "auto": ("auto", "Band when a cell costs 4+ ticks to clear (passes x scan time), near when cells are cheap."),
         }),
         "ASSIGN": ("assign", "How an idle drone picks its next lane segment.", {
             "groups": ("groups", "Nearest segment, with a penalty for leaving its own group of lanes."),
@@ -158,6 +166,15 @@ class PruneSweep(BasePlanner):
                     if not mines[y, x] and first <= looks[y, x] < P:
                         tier2[y, x] = True
         self.pathWidth = U
+        bandOnly = self.COVER == "band" or (self.COVER == "auto" and self.passesNeeded * max(1, self.scanSlow) >= self.COST_SWITCH)
+        if bandOnly:  # hybrid: skip the wide first look and fly only the best path's band, as Inflate does
+            focus = np.zeros_like(tier1)
+            path = self.candidate_path(U, optimistic)
+            if path:
+                for x, y in clearance.band(path, U, self.grid.width, self.grid.height, eight):
+                    if not mines[y, x] and looks[y, x] < P:
+                        focus[y, x] = True
+            return [focus]
         tiers = [tier1, tier2]
         if self.FOCUS == "path" or (self.FOCUS == "auto" and self.passesNeeded > 1):
             focus = np.zeros_like(tier1)

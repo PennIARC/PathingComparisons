@@ -35,8 +35,14 @@ PLACE_TRIES = 200    # lines: attempts to fit each line before giving up on it
 
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
-                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None, sensing=None, spawn="adjacent"):
+                 turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None, sensing=None, spawn="adjacent",
+                 disturb=None, detect=None, obstacles=None, comms=None):
         self.numDrones = numDrones
+        # Real-world feature groups (each a dict of settings; None / {} means off, so old results reproduce):
+        self.disturb = dict(disturb or {})      # drone death and pauses, wind, spacing, launch stagger (robustness)
+        self.detect = dict(detect or {})        # false positives, hard regions, footprint-edge hit rate, mine belief
+        self.obstacles = dict(obstacles or {})  # trees / clutter that block flight, hide ground, block walking
+        self.comms = dict(comms or {})          # limited, unreliable links between drones and the planner; drift
         self.spawn = spawn  # Drones.SPAWNS: where the drones start on the bottom row
         self.sensing = {**SENSING, **(sensing or {})}  # see SENSING
         self.mapKind = mapKind  # one of MAP_KINDS

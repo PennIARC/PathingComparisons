@@ -29,7 +29,8 @@ def run_task(task):
     mapKind = w.get("mapKind", "uniform")
     result = run_one(task["alg"], w.get("rate", 0.0225), task["seed"], turnPenalty=w.get("turn", 0), maxClearance=w.get("cap", 5),
                      settings=task.get("settings") or None, sensing=sensing, mapKind=mapKind, mapParams=w.get("mapParams"),
-                     height=w.get("height", 75), numDrones=w.get("numDrones", 4), spawn=w.get("spawn", "adjacent"))
+                     height=w.get("height", 75), numDrones=w.get("numDrones", 4), spawn=w.get("spawn", "adjacent"),
+                     **{g: w[g] for g in ("disturb", "detect", "obstacles", "comms") if w.get(g)})
     return {**{k: v for k, v in task.items() if k not in ("world", "settings")}, **result}
 
 

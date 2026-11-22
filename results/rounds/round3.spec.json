@@ -1,0 +1,83 @@
+{
+ "seeds": 20,
+ "height": 75,
+ "maps": {
+  "uniform": {
+   "kind": "uniform",
+   "rate": 0.0225
+  },
+  "lines": {
+   "kind": "lines",
+   "params": {}
+  }
+ },
+ "algs": {
+  "prunesweep": {
+   "alg": "prunesweep",
+   "settings": {
+    "FOCUS": "auto",
+    "PASSES": "band"
+   }
+  },
+  "inflate-top": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "artifact",
+    "SHARE": "slabs",
+    "LEVEL": "top",
+    "EXPLORE": "all",
+    "SIDE_WEIGHT": 0.5,
+    "SIDE_MODE": "map"
+   }
+  },
+  "cuthunt": {
+   "alg": "cuthunt",
+   "settings": {
+    "EXPLORE": "all"
+   }
+  },
+  "prune-band": {
+   "alg": "prunesweep",
+   "settings": {
+    "FOCUS": "auto",
+    "PASSES": "band",
+    "COVER": "band"
+   }
+  },
+  "prune-auto": {
+   "alg": "prunesweep",
+   "settings": {
+    "FOCUS": "auto",
+    "PASSES": "band",
+    "COVER": "auto"
+   }
+  }
+ },
+ "sensing": {
+  "1p1s": {
+   "passesNeeded": 1,
+   "scanSlow": 1,
+   "hitRate": 1.0
+  },
+  "2p1s": {
+   "passesNeeded": 2,
+   "scanSlow": 1,
+   "hitRate": 0.9
+  },
+  "2p2s": {
+   "passesNeeded": 2,
+   "scanSlow": 2,
+   "hitRate": 0.9
+  },
+  "3p2s": {
+   "passesNeeded": 3,
+   "scanSlow": 2,
+   "hitRate": 0.9
+  },
+  "3p3s": {
+   "passesNeeded": 3,
+   "scanSlow": 3,
+   "hitRate": 0.9
+  }
+ }
+}
