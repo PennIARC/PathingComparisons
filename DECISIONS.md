@@ -140,3 +140,17 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
 ## Global CLAUDE.md (2026-11-21)
 
 - Added a "Progress Logging for Long Scripts" rule: scripts expected to run over about 30s log units done / total and elapsed time (Claude computes the ETA), every 1-5% or 10-30s, flushed, with a bound when no total is known; tools Claude didn't write use their own progress flags or are left alone with a note that no ETA is possible. The user asked for no "not a line to measure" phrase, no rhetorical question, and no trailing periods on bullets.
+
+## Benchmark rounds and new methods (2026-11-21, evening)
+
+- The user asked for 2-3 hours of local rounds to decide what to run on OSPool, covering anything promising (not only the new maps), on the efficiency cores. Later: no plain grid searches over many parameters; use smarter searches; the goal is understanding why methods win or lose, not the last 0.1%.
+- Chosen search: Morris screening (one-factor-at-a-time trajectories from random starting points) over world and algorithm factors together, with per-run diagnostics (how drone-ticks split into scan / travel / turn / slow-step / wait / idle, wasted readings, replans, cells looked at). Runs that a step can't change are shared.
+- Added for the screening (defaults unchanged, 48-run regression identical): sensor footprint radius (sight), spawn layout (adjacent / spread), drone count, Inflate LEVEL policy (bisect / top / bottom), tuning constants settable through algSettings.
+- New planners from two research agents:
+  - prunesweep (coverage family: boustrophedon decomposition, DARP balancing, Burgard coordinated exploration): lanes that skip any cell farther than U-1 from the start's reachable region at the optimistic width U, since such cells can't change the answer. prunesweep-focus flies the best path's band first.
+  - cuthunt (corridor family: planar-dual min cut, LazySP fail-fast): Inflate plus a hunt for the cheapest wall-to-wall chain that would cap the width.
+- Findings (30 seeds, 40x75):
+  - Perfect sensing: Inflate re-reads already-seen cells 62% of the time (bous 7%); it looks at fewer cells than bous (1855 vs 2713) but its legs overlap, so it takes 50% longer. prunesweep keeps bous's lanes and skips irrelevant cells: 244 / 212 vs bous 251 / 218.
+  - Artifact sensing: Inflate spends 43% of drone-ticks travelling blind; prunesweep-focus 13%. prunesweep-focus wins on uniform maps (653 / 642 vs Inflate 689 / 664), plain prunesweep on walls-with-gaps maps (664 vs 724).
+  - Walls with narrow gaps double Inflate's time under perfect sensing (537 vs bous 250); wider gaps shrink that.
+  - The top 5 Inflate configs of the full grid are within noise of each other: side weight barely matters.

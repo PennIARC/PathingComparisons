@@ -1,7 +1,7 @@
 """Morris screening over world and algorithm factors: which ones change the result, and how much.
 
-    python3 ospool/morris.py make  OUT_DIR [--trajectories 60] [--seeds 5]   # writes tasks.jsonl and design.json
-    python3 ospool/morris.py study RESULTS_DIR DESIGN_JSON                   # elementary effects per factor
+    python3 ospool/morris.py make  OUT_DIR [--version 2] [--trajectories 60] [--seeds 5]   # tasks.jsonl + design.json
+    python3 ospool/morris.py study RESULTS_DIR DESIGN_JSON                                  # elementary effects per factor
 
 Morris's method walks random one-factor-at-a-time trajectories through the
 factor space. Each step changes one factor and records the change in the
@@ -12,10 +12,12 @@ or non-linearity). It needs (factors + 1) x trajectories points, far fewer
 than a grid, and every point is a different combination, so nothing is spent
 on variants of one bad corner.
 
-Each point runs bous, sweepband and inflate on the same maps (common seeds per
-trajectory, which cancels most map-to-map noise inside an effect). Outputs
-studied: log ticks of each algorithm, and log(inflate / bous) and
-log(inflate / sweepband), whose effects say which factors swing the contest.
+Each point runs every algorithm of the design on the same maps (common seeds
+per trajectory, which cancels most map-to-map noise inside an effect). An
+algorithm only reads the world factors and its own factors, so a step that
+changes another algorithm's factor would repeat its runs exactly; those runs
+are made once and shared. Outputs studied: log ticks of each algorithm, and
+log ratios between algorithms, whose effects say which factors swing a contest.
 """
 import argparse
 import collections
@@ -26,8 +28,7 @@ import os
 import random
 import statistics
 
-FACTORS = {  # name -> levels (ordered, so signed effects mean "going up the list")
-    # the world
+WORLD = {  # name -> levels (ordered, so signed effects mean "going up the list")
     "rate": [0.01, 0.0225, 0.035, 0.05],
     "mapKind": ["uniform", "ramp", "lines"],
     "hitRate": [1.0, 0.9, 0.8, 0.7],
@@ -40,7 +41,8 @@ FACTORS = {  # name -> levels (ordered, so signed effects mean "going up the lis
     "turn": [0, 1, 2],
     "cap": [3, 5, 8],
     "height": [75, 150],
-    # Inflate (also sweepband's second phase)
+}
+INFLATE = {  # Inflate's settings, also used by sweepband's and cuthunt's Inflate parts
     "SCORE": ["artifact", "travel"],
     "SHARE": ["greedy", "global", "finish", "slabs", "zones", "blocks", "halves"],
     "SIDE_WEIGHT": [None, 0.0, 0.2, 0.5],
@@ -50,39 +52,50 @@ FACTORS = {  # name -> levels (ordered, so signed effects mean "going up the lis
     "CANDIDATES": [6, 14, 30],
     "LEG_GAP": [3, 6, 12],
 }
-WORLD = ("rate", "mapKind", "hitRate", "passesNeeded", "scanSlow", "eightWay", "sight", "numDrones", "spawn", "turn", "cap", "height")
-ALGS = ("bous", "sweepband", "inflate")
+VERSIONS = {
+    1: {"factors": {**WORLD, **INFLATE},
+        "algs": {"bous": [], "sweepband": list(INFLATE), "inflate": list(INFLATE)},
+        "ratios": [("inflate", "bous"), ("inflate", "sweepband")]},
+    2: {"factors": {**WORLD, **{f"inf.{k}": v for k, v in INFLATE.items()},
+                    "ps.FOCUS": ["none", "path"], "ps.ASSIGN": ["groups", "rate"], "ps.PASSES": ["band", "all"],
+                    "ps.OVERLAP": [True, False], "ps.GROUP_PENALTY": [0, 10, 20, 40], "ps.GAP": [1, 3, 6, 12],
+                    "ch.HUNTERS": [0, 1, 2], "ch.CUT_WEIGHT": [0.0, 1.0, 2.0, 4.0], "ch.MAX_MINES": [1, 2, 4]},
+        "algs": {"bous": [], "inflate": [f"inf.{k}" for k in INFLATE],
+                 "prunesweep": ["ps.FOCUS", "ps.ASSIGN", "ps.PASSES", "ps.OVERLAP", "ps.GROUP_PENALTY", "ps.GAP"],
+                 "cuthunt": [f"inf.{k}" for k in INFLATE] + ["ch.HUNTERS", "ch.CUT_WEIGHT", "ch.MAX_MINES"]},
+        "ratios": [("inflate", "bous"), ("prunesweep", "bous"), ("prunesweep", "inflate"), ("cuthunt", "inflate")]},
+}
 
 
-def tasks_for(point, pointId, seeds):
-    """The runs of one design point: every algorithm on every seed. bous ignores the Inflate factors."""
-    world = {k: point[k] for k in WORLD}
-    settings = {k: v for k, v in point.items() if k not in WORLD}
-    out = []
-    for alg in ALGS:
-        for seed in seeds:
-            out.append({"point": pointId, "alg": alg, "seed": seed, "world": world, "settings": settings if alg != "bous" else {}})
-    return out
-
-
-def make(outDir, trajectories, seedsPer, rngSeed=1):
+def make(outDir, version, trajectories, seedsPer, rngSeed=1):
+    cfg = VERSIONS[version]
+    factors = cfg["factors"]
     rng = random.Random(rngSeed)
-    names = list(FACTORS)
-    points, steps = [], []  # steps: (trajectory, factor, from point, to point, signed level change)
+    names = list(factors)
+    points, steps = [], []  # steps: (factor, from point, to point, signed level change)
     for t in range(trajectories):
-        current = {k: rng.randrange(len(v)) for k, v in FACTORS.items()}
+        current = {k: rng.randrange(len(v)) for k, v in factors.items()}
         points.append({"traj": t, "levels": dict(current)})
         for name in rng.sample(names, len(names)):
             old = current[name]
-            current[name] = rng.choice([i for i in range(len(FACTORS[name])) if i != old])
+            current[name] = rng.choice([i for i in range(len(factors[name])) if i != old])
             points.append({"traj": t, "levels": dict(current)})
             steps.append({"traj": t, "factor": name, "from": len(points) - 2, "to": len(points) - 1, "delta": current[name] - old})
-    tasks = []
+    unique = {}  # task key -> task
     for i, p in enumerate(points):
-        values = {k: FACTORS[k][lvl] for k, lvl in p["levels"].items()}
+        values = {k: factors[k][lvl] for k, lvl in p["levels"].items()}
         p["values"] = values
-        seeds = [p["traj"] * 100 + s for s in range(seedsPer)]
-        tasks += tasks_for(values, i, seeds)
+        world = {k: values[k] for k in WORLD}
+        p["keys"] = {}
+        for alg, own in cfg["algs"].items():
+            settings = {k.split(".")[-1]: values[k] for k in own}
+            p["keys"][alg] = []
+            for s in range(seedsPer):
+                seed = p["traj"] * 100 + s
+                key = json.dumps([alg, seed, world, settings], sort_keys=True)
+                unique.setdefault(key, {"key": key, "alg": alg, "seed": seed, "world": world, "settings": settings})
+                p["keys"][alg].append(key)
+    tasks = list(unique.values())
     for i, task in enumerate(tasks):
         task["id"] = i
     rng.shuffle(tasks)  # so every job gets a fair mix of cheap and expensive runs
@@ -90,13 +103,17 @@ def make(outDir, trajectories, seedsPer, rngSeed=1):
     with open(os.path.join(outDir, "tasks.jsonl"), "w") as f:
         for task in tasks:
             f.write(json.dumps(task) + "\n")
-    json.dump({"factors": FACTORS, "points": points, "steps": steps, "seeds": seedsPer}, open(os.path.join(outDir, "design.json"), "w"))
-    print(f"{len(points)} points, {len(steps)} steps, {len(tasks)} runs")
+    json.dump({"version": version, "factors": factors, "algs": list(cfg["algs"]), "ratios": cfg["ratios"], "points": points,
+               "steps": steps, "seeds": seedsPer}, open(os.path.join(outDir, "design.json"), "w"))
+    slots = len(points) * len(cfg["algs"]) * seedsPer
+    print(f"{len(points)} points, {len(steps)} steps, {len(tasks)} unique runs ({slots} before sharing)")
 
 
 def study(resultsDir, designPath):
     design = json.load(open(designPath))
-    runs = collections.defaultdict(list)  # (point, alg) -> ticks
+    algs = design.get("algs", ["bous", "sweepband", "inflate"])
+    ratios = design.get("ratios", [("inflate", "bous"), ("inflate", "sweepband")])
+    byKey, byPoint = {}, collections.defaultdict(list)
     bad = 0
     for path in glob.glob(os.path.join(resultsDir, "**", "results*.jsonl"), recursive=True):
         for line in open(path):
@@ -104,15 +121,29 @@ def study(resultsDir, designPath):
             if "width" not in r or r.get("problems"):
                 bad += 1
                 continue
-            runs[(r["point"], r["alg"])].append(r["ticks"])
-    print(f"runs read: {sum(len(v) for v in runs.values())}, failed or with problems: {bad}")
+            if "key" in r:
+                byKey[r["key"]] = r["ticks"]
+            else:
+                byPoint[(r["point"], r["alg"])].append(r["ticks"])
+    print(f"runs read: {len(byKey) + sum(len(v) for v in byPoint.values())}, failed or with problems: {bad}")
 
-    def output(point):
-        m = {a: math.log(statistics.mean(runs[(point, a)])) for a in ALGS if runs.get((point, a))}
-        if len(m) < len(ALGS):
-            return None
-        return {"log bous": m["bous"], "log sweepband": m["sweepband"], "log inflate": m["inflate"],
-                "inflate/bous": m["inflate"] - m["bous"], "inflate/sweepband": m["inflate"] - m["sweepband"]}
+    def ticks(i, alg):
+        p = design["points"][i]
+        if "keys" in p:
+            got = [byKey[k] for k in p["keys"][alg] if k in byKey]
+            return got if len(got) == len(p["keys"][alg]) else None
+        return byPoint.get((i, alg)) or None
+
+    def output(i):
+        m = {}
+        for a in algs:
+            t = ticks(i, a)
+            if not t:
+                return None
+            m[a] = math.log(statistics.mean(t))
+        out = {f"log {a}": m[a] for a in algs}
+        out.update({f"{a}/{b}": m[a] - m[b] for a, b in ratios})
+        return out
 
     outs = {i: output(i) for i in range(len(design["points"]))}
     effects = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -125,8 +156,11 @@ def study(resultsDir, designPath):
         print(f"\n== {key}: mu* (mean |effect|, log units: 0.1 is about 10%), mu (signed: + means higher levels raise it), sigma")
         rows = sorted(effects[key].items(), key=lambda kv: -statistics.mean(abs(e) for e in kv[1]))
         for name, es in rows:
-            print(f"  {name:13} mu* {statistics.mean(abs(e) for e in es):6.3f}  mu {statistics.mean(es):+6.3f}  "
-                  f"sigma {statistics.pstdev(es):6.3f}  n {len(es)}")
+            mustar = statistics.mean(abs(e) for e in es)
+            if mustar < 1e-9:
+                continue  # a factor this output never reads
+            print(f"  {name:18} mu* {mustar:6.3f}  mu {statistics.mean(es):+6.3f}  sigma {statistics.pstdev(es):6.3f}  n {len(es)}")
+    return outs
 
 
 if __name__ == "__main__":
@@ -134,6 +168,7 @@ if __name__ == "__main__":
     sub = parser.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("make")
     m.add_argument("out")
+    m.add_argument("--version", type=int, default=2)
     m.add_argument("--trajectories", type=int, default=60)
     m.add_argument("--seeds", type=int, default=5)
     s = sub.add_parser("study")
@@ -141,6 +176,6 @@ if __name__ == "__main__":
     s.add_argument("design")
     args = parser.parse_args()
     if args.cmd == "make":
-        make(args.out, args.trajectories, args.seeds)
+        make(args.out, args.version, args.trajectories, args.seeds)
     else:
         study(args.results, args.design)

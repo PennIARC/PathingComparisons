@@ -1,0 +1,71 @@
+{
+ "seeds": 30,
+ "height": 75,
+ "maps": {
+  "uni 2.25%": {
+   "kind": "uniform",
+   "rate": 0.0225
+  },
+  "uni 5%": {
+   "kind": "uniform",
+   "rate": 0.05
+  },
+  "lines default": {
+   "kind": "lines",
+   "params": {}
+  },
+  "ramp 3->2%": {
+   "kind": "ramp",
+   "params": {
+    "rampBottom": 0.03,
+    "rampTop": 0.02
+   }
+  }
+ },
+ "algs": {
+  "bous": {
+   "alg": "bous"
+  },
+  "sweepband": {
+   "alg": "sweepband",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_WEIGHT": 0.5,
+    "SIDE_MODE": "map",
+    "EXPLORE": "all"
+   }
+  },
+  "inflate": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_WEIGHT": 0.5,
+    "SIDE_MODE": "map",
+    "EXPLORE": "all"
+   }
+  },
+  "prunesweep": {
+   "alg": "prunesweep"
+  },
+  "prune-focus": {
+   "alg": "prunesweep-focus"
+  },
+  "cuthunt": {
+   "alg": "cuthunt",
+   "settings": {
+    "EXPLORE": "all"
+   }
+  }
+ },
+ "sensing": {
+  "perfect": {},
+  "artifact": {
+   "hitRate": 0.9,
+   "passesNeeded": 2,
+   "scanSlow": 2,
+   "eightWay": true
+  }
+ }
+}
