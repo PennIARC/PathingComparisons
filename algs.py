@@ -518,7 +518,7 @@ class Inflate(BasePlanner):
         "LEVEL": ("bisect", "top", "bottom"),
         "QUEUE": (1, 2, 3, 4, 6),
         "REFILL": (False, True),
-        "FALLBACK": (0, 1, 2, 4),
+        "FALLBACK": (0, 2, 4, 8),
     }
     # For the visualizer: setting -> (title, what it does, {option: (shown as, what that option does)})
     SETTING_HELP = {
@@ -574,9 +574,9 @@ class Inflate(BasePlanner):
         }),
         "FALLBACK": ("fallback", "Unclaimed legs over the drone's own share, flown when its claimed legs are done.", {
             0: ("off", "A drone with no claimed legs left hovers until a new order arrives."),
-            1: ("1", "One extra leg over its share."),
             2: ("2", "Two extra legs over its share."),
             4: ("4", "Four extra legs over its share."),
+            8: ("8", "Eight extra legs over its share."),
         }),
     }
 
