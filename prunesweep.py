@@ -49,7 +49,7 @@ import numpy as np
 from scipy import ndimage
 
 import clearance
-from algs import BasePlanner, steps_between
+from algs import BasePlanner
 
 CROSS = ndimage.generate_binary_structure(2, 1)
 SQUARE = np.ones((3, 3), dtype=bool)
@@ -201,21 +201,39 @@ class PruneSweep(BasePlanner):
         return None
 
     def segments(self, mask, claimed):
-        """[(lane, lo, hi, cells)] runs of rows with work in each lane, minus rows other drones hold."""
+        """[(lane, lo, hi, cells, spot)] runs of rows with work in each lane, minus rows other drones hold.
+
+        spot is None for a lane run, or (entry, end) of a short flight for a row whose lane centre is an obstacle.
+        """
         out = []
+        noFly = self.grid.noFly
         for c in self.centres:
             cols = self.laneCols[c]
             counts = mask[:, cols].sum(axis=1)
             rows = [y for y in np.flatnonzero(counts) if (c, y) not in claimed]
+            blocked = {y for x, y in noFly if x == c} if noFly else ()  # rows where the lane's centre is a known obstacle
             run = []
             for y in rows:
-                if run and y - run[-1] > self.GAP + 1:
-                    out.append((c, run[0], run[-1], int(sum(counts[r] for r in run))))
+                if y in blocked:  # obstacles: this row's cells are read from a short flight next to the nearest one
+                    spot = self.spot(mask, cols, c, int(y))
+                    if spot:
+                        out.append((c, int(y), int(y), int(counts[y]), spot))
+                    continue
+                if run and (y - run[-1] > self.GAP + 1 or any(r in blocked for r in range(run[-1] + 1, y))):  # lanes break at obstacles
+                    out.append((c, run[0], run[-1], int(sum(counts[r] for r in run)), None))
                     run = []
                 run.append(int(y))
             if run:
-                out.append((c, run[0], run[-1], int(sum(counts[r] for r in run))))
+                out.append((c, run[0], run[-1], int(sum(counts[r] for r in run)), None))
         return out
+
+    def spot(self, mask, cols, c, y):
+        """(entry, end) of a one-step flight that reads row y's work cells nearest lane centre c, or None."""
+        for x in sorted((x for x in cols if mask[y, x] and self.flyable((x, y))), key=lambda x: (abs(x - c), x)):
+            for n in ((x, y - 1), (x, y + 1), (x - 1, y), (x + 1, y)):
+                if self.flyable(n):
+                    return (x, y), n
+        return None
 
     # ---------------- Planning
 
@@ -281,10 +299,10 @@ class PruneSweep(BasePlanner):
         here = drone.position
         slow = max(1, self.scanSlow)
         best, bestKey = None, None
-        for c, lo, hi, cells in segs:
+        for c, lo, hi, cells, spot in segs:
             a, b = self.flight(lo, hi)
-            for entry, end in (((c, a), (c, b)), ((c, b), (c, a))):
-                trip = steps_between(here, entry, self.eightWay)
+            for entry, end in ((spot, spot[::-1]) if spot else (((c, a), (c, b)), ((c, b), (c, a)))):
+                trip = self.steps(here, entry)
                 scan = abs(end[1] - entry[1]) * slow
                 if self.ASSIGN == "rate":
                     key = -cells / (trip + scan + 1)
@@ -302,7 +320,7 @@ class PruneSweep(BasePlanner):
             # It has not read from here on this pass (and can't without moving): start one row further back, or fly
             # the short leg the other way round, so every row of the segment is read
             back = (entry[0], entry[1] + (1 if end[1] < entry[1] else -1))
-            if self.grid.in_bounds(*back):
+            if self.flyable(back):
                 entry = back
             else:
                 entry, end = end, entry

@@ -169,7 +169,10 @@ class Drone:
         """
         if not self.scanning:
             return
+        hidden = world.noFly  # ground under a canopy or clutter can never be read
         for x, y in self.visible_cells(world):
+            if (x, y) in hidden:
+                continue
             last = self.lastRead.get((x, y))
             if last and (last[0] == self.passId or last[1] == self.moves):
                 continue

@@ -29,6 +29,10 @@ class Grid:
         self.height = height
         self.cells = [[Cell() for _ in range(width)] for _ in range(height)]
         self.version = 0
+        # Obstacles (Sim.obstacles). On the real map: every obstacle cell. On the live map: the ones seen so far.
+        self.noFly = set()   # (x, y) cells drones can't enter: tree canopies and clutter; their ground can't be read
+        self.noWalk = set()  # (x, y) cells the person can't enter: tree trunks and clutter (a subset of noFly)
+        self.obstacleVersion = 0  # goes up whenever noFly gains cells, so cached flight distances know to refresh
 
     def in_bounds(self, x, y):
         return 0 <= x < self.width and 0 <= y < self.height

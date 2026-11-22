@@ -27,6 +27,8 @@ import itertools
 import math
 
 import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
 
 import clearance
 from Grid import NEIGHBOURS
@@ -56,7 +58,8 @@ class BasePlanner:
     # ---------------- Undo history
 
     def get_state(self):
-        return copy.deepcopy({name: value for name, value in vars(self).items() if name not in self.REFS})
+        # names starting with "_" are caches (flight distances), rebuilt on demand
+        return copy.deepcopy({name: value for name, value in vars(self).items() if name not in self.REFS and not name.startswith("_")})
 
     def set_state(self, state):
         for name, value in copy.deepcopy(state).items():
@@ -127,12 +130,67 @@ class BasePlanner:
         return not drone.route
 
     def steps(self, a, b):
-        """Ticks of flying between two cells at full speed: Manhattan, or octile with 8-way moves."""
-        return steps_between(a, b, self.eightWay)
+        """Ticks of flying between two cells at full speed: Manhattan, or octile with 8-way moves.
+
+        Once obstacles are known, the shortest flight round them (inf if b can't be reached).
+        """
+        if not self.grid.noFly:
+            return steps_between(a, b, self.eightWay)
+        cache = self._flight_cache()
+        if a not in cache and (b in cache or any(d.position == b for d in self.drones)):
+            a, b = b, a  # flight distance is symmetric: reuse the field already built, or the drone's own
+        return float(self.flight_field(a)[b[1], b[0]])
+
+    # ---------------- Obstacles: flight distances round the known flight-blocking cells (Sim.obstacles)
+
+    def _flight_cache(self):
+        """{source cell: distance field}, emptied whenever the known obstacles change."""
+        version = self.grid.obstacleVersion
+        if getattr(self, "_flightVersion", None) != version:
+            self._flightVersion, self._flightGraph, self._flightFields = version, None, {}
+        return self._flightFields
+
+    def flight_graph(self):
+        """Sparse graph of drone moves between cells not known to block flight; diagonals may not cut an obstacle's corner."""
+        self._flight_cache()
+        if self._flightGraph is None:
+            h, w = self.grid.height, self.grid.width
+            free = np.ones((h, w), dtype=bool)
+            for x, y in self.grid.noFly:
+                free[y, x] = False
+            index = np.arange(h * w).reshape(h, w)
+            rows, cols, data = [], [], []
+            for dx, dy, cost in clearance.moves(self.eightWay):
+                ys, ye, xs, xe = max(0, -dy), h - max(0, dy), max(0, -dx), w - max(0, dx)
+                ok = free[ys:ye, xs:xe] & free[ys + dy:ye + dy, xs + dx:xe + dx]
+                if dx and dy:
+                    ok &= free[ys:ye, xs + dx:xe + dx] & free[ys + dy:ye + dy, xs:xe]
+                rows.append(index[ys:ye, xs:xe][ok])
+                cols.append(index[ys + dy:ye + dy, xs + dx:xe + dx][ok])
+                data.append(np.full(int(ok.sum()), cost))
+            self._flightGraph = csr_matrix((np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))), shape=(h * w, h * w))
+        return self._flightGraph
+
+    def flight_field(self, source):
+        """float array [y, x]: shortest flight from `source` to every cell round the known obstacles (inf where unreachable)."""
+        cache = self._flight_cache()
+        field = cache.get(source)
+        if field is None:
+            if len(cache) > 4000:
+                cache.clear()
+            graph = self.flight_graph()
+            field = cache[source] = dijkstra(graph, indices=source[1] * self.grid.width + source[0]).reshape(self.grid.height, self.grid.width)
+        return field
+
+    def flyable(self, cell):
+        return self.grid.in_bounds(*cell) and cell not in self.grid.noFly
 
     def reached(self, drone, point):
-        """True if the drone is at `point`, or next to it while a parked drone sits on it."""
-        if drone.position == point:
+        """True if the drone is at `point`, or next to it while a parked drone sits on it.
+
+        A point inside a known obstacle can never be flown to, so it counts as reached (the planner moves on).
+        """
+        if drone.position == point or point in self.grid.noFly:
             return True
         adjacent = max(abs(drone.position[0] - point[0]), abs(drone.position[1] - point[1])) == 1 if self.eightWay \
             else steps_between(drone.position, point) == 1
@@ -141,6 +199,8 @@ class BasePlanner:
 
     def step_towards(self, drone, goal):
         """Sets the drone's route to one cardinal step that closes in on `goal`, going round other drones if it can."""
+        if self.grid.noFly:
+            return self.step_round_obstacles(drone, goal)
         x, y = drone.position
         dx, dy = goal[0] - x, goal[1] - y
         if not dx and not dy:
@@ -170,12 +230,43 @@ class BasePlanner:
                         if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
         drone.route = [free[0] if free else options[0][1]]
 
+    def step_round_obstacles(self, drone, goal):
+        """step_towards once obstacles are known: the first step of a shortest flight round them, then round other drones."""
+        x, y = drone.position
+        drone.route = []
+        if (x, y) == goal:
+            return
+        field = self.flight_field(goal)
+        here = field[y, x]
+        if not np.isfinite(here):
+            return
+        options = []
+        for dx, dy, cost in clearance.moves(self.eightWay):
+            n = (x + dx, y + dy)
+            if not self.flyable(n) or (dx and dy and not (self.flyable((x + dx, y)) and self.flyable((x, y + dy)))):
+                continue
+            if field[n[1], n[0]] + cost <= here + 1e-9:  # on a shortest flight
+                gap = abs(goal[0] - x) if dx else abs(goal[1] - y)
+                options.append(((not (dx and dy), -gap), n))  # a diagonal first, then the bigger gap, as step_towards
+        if not options:
+            return
+        options = [n for _, n in sorted(options)]
+        occupied = {d.position for d in self.drones if d is not drone}
+        free = [n for n in options if n not in occupied]
+        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER + drone.index:
+            order = NEIGHBOURS + (tuple(clearance.DIAGONALS) if self.eightWay else ())
+            around = self.step_around(drone.position, goal, occupied, order)
+            free = [around] if around else [(x + dx, y + dy) for dx, dy in NEIGHBOURS
+                                            if self.flyable((x + dx, y + dy)) and (x + dx, y + dy) not in occupied]
+        drone.route = [free[0] if free else options[0]]
+
     def step_around(self, start, goal, occupied, order=NEIGHBOURS):
         """First step of the shortest cardinal route from start to goal that avoids `occupied` cells; None if there is none.
 
         `order` is the order neighbours are tried in, which decides between equally short routes.
         """
-        if goal in occupied:
+        noFly = self.grid.noFly
+        if goal in occupied or goal in noFly:
             return None
         cameFrom = {start: None}
         queue = collections.deque([start])
@@ -188,12 +279,16 @@ class BasePlanner:
             for dx, dy in order:
                 nxt = (cell[0] + dx, cell[1] + dy)
                 if nxt not in cameFrom and nxt not in occupied and self.grid.in_bounds(*nxt):
+                    if noFly and (nxt in noFly or (dx and dy and ((cell[0] + dx, cell[1]) in noFly or (cell[0], cell[1] + dy) in noFly))):
+                        continue
                     cameFrom[nxt] = cell
                     queue.append(nxt)
         return None
 
     def resolve_moves(self):
         """Lets a drone step unless its next cell is held by a drone staying put, already claimed, or a swap."""
+        if self.grid.noFly:
+            self.make_way()
         # a turning drone stays put this tick, and so does one still building up time for a slow (or diagonal) step
         wants = {d: d.route[0] for d in self.drones if d.route and not d.turning and d.ready}
         at = {d.position: d for d in self.drones}
@@ -212,6 +307,23 @@ class BasePlanner:
                     break
                 entering.add(cell)
         return moving
+
+
+    def make_way(self):
+        """Obstacles: a drone with no route that blocks a waiting drone steps to a free side cell, since the only way
+        past may be a one-cell gap between obstacles (with no obstacles there is always room to go round)."""
+        at = {d.position: d for d in self.drones}
+        for drone in self.drones:
+            blocker = at.get(drone.route[0]) if drone.route else None
+            if blocker is None or blocker is drone or blocker.route or drone.blockedTicks < self.SIDESTEP_AFTER:
+                continue
+            bx, by = blocker.position
+            sides = [(bx + dx, by + dy) for dx, dy in NEIGHBOURS]
+            sides = [c for c in sides if self.flyable(c) and c not in at]
+            if sides:  # farthest from the waiting drone, so it clears the way rather than stepping into it
+                blocker.route = [max(sides, key=lambda c: (abs(c[0] - drone.position[0]) + abs(c[1] - drone.position[1]), c))]
+                blocker.ready = True
+                at[blocker.route[0]] = blocker
 
 
 def steps_between(a, b, eight=False):
@@ -662,7 +774,8 @@ class Inflate(BasePlanner):
         # never start a leg where another drone sits: it can't be reached, and "next to a parked drone" would count it
         # as flown without anything being read (a livelock once cells need more than one pass)
         occupied = {d.position for d in self.drones if d is not drone}
-        pool = [c for c in pool if c not in occupied]
+        noFly = self.grid.noFly  # legs stop at known obstacles
+        pool = [c for c in pool if c not in occupied and c not in noFly]
         nearest = sorted(pool, key=lambda c: (self.steps(here, c), c[1], c[0]))[:self.CANDIDATES]
 
         def value(found):
@@ -685,7 +798,7 @@ class Inflate(BasePlanner):
                 seen, k, last = set(), 0, 0
                 # with several passes, a leg stops short of another drone (else a leg ending on a parked drone counts as
                 # flown without a reading and repeats forever); kept off with one pass so old results stay identical
-                while self.grid.in_bounds(x, y) and not (self.passesNeeded > 1 and (x, y) in occupied):
+                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.passesNeeded > 1 and (x, y) in occupied):
                     gain = self.footprint(x, y) & cells - seen - seenOnTrip
                     if (x, y) == here and k == 0:
                         gain = set()  # cells around a drone that hasn't moved can't be read again
@@ -791,6 +904,8 @@ class Boustrophedon(Sweeps, BasePlanner):
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)
         self.waypoints = {}
+        self.sweepCount = {}  # obstacles: drone index -> sweeps it has started
+        self.mopping = {}     # obstacles: drone index -> True once it visits unread cells one at a time
 
     def parked(self, drone):
         return not self.waypoints.get(drone.index)
@@ -802,7 +917,39 @@ class Boustrophedon(Sweeps, BasePlanner):
     def plan(self, tick=0):
         if self.done or self.check_proven():
             return
-        self.fly_sweeps(again=self.passesNeeded > 1)
+        if self.grid.noFly:
+            self.mop_up()
+        self.fly_sweeps(again=self.passesNeeded > 1 and not self.grid.noFly)
+
+    def mop_up(self):
+        """Obstacles: lanes detour round them and can miss cells, so once a drone has flown its passesNeeded sweeps it
+        visits the nearest cell still short of readings, one at a time, until the answer is proven."""
+        for drone in self.drones:
+            points = self.waypoints[drone.index]
+            while points and self.reached(drone, points[0][0]):
+                points.pop(0)
+            if points:
+                continue
+            count = self.sweepCount.get(drone.index, 1)
+            if not self.mopping.get(drone.index) and count < self.passesNeeded:
+                self.sweepCount[drone.index] = count + 1
+                points += self.sweep(drone)
+                continue
+            self.mopping[drone.index] = True
+            taken = {self.waypoints[d.index][0][0] for d in self.drones if d is not drone and self.waypoints[d.index]}
+            target = self.nearest_unread(drone, taken)
+            if target:
+                points.append((target, True))
+
+    def nearest_unread(self, drone, taken):
+        """Nearest cell (by flight) with fewer than passesNeeded readings, not a known mine or obstacle, nor in `taken`."""
+        want = (self.looks_mask() < self.passesNeeded) & ~self.mine_mask()
+        for x, y in taken | {drone.position}:
+            want[y, x] = False
+        field = np.where(want, self.flight_field(drone.position), np.inf)
+        i = int(field.argmin())
+        y, x = divmod(i, self.grid.width)
+        return (x, y) if np.isfinite(field[y, x]) else None
 
 
 class SweepBand(Sweeps, Inflate):
