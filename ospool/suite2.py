@@ -4,8 +4,7 @@
     python3 ospool/suite2.py study RESULTS_DIR
 
 H  hybrids on the real 40 x 150 field: the 54 worlds (passes x scan speed x map x sight) x 6 methods, 50 seeds.
-   prune-near and prune-band bracket prunesweep's COVER switch, so any COST_SWITCH threshold can be scored
-   offline from them, and so can a static prunesweep / inflate switch.
+   A static prunesweep / inflate switch on the known sensor numbers can be scored offline from these runs.
 T  turn cost: the same worlds and methods at turn penalty 3 (a realistic slow-down-and-turn cost), 20 seeds.
 W  bad losses: each method's worst worlds from btb-suite-v1 (40 x 75), 100 seeds, to see the tails.
 """
@@ -28,9 +27,7 @@ METHODS = {
     "inflate": ("inflate", BEST_SETTINGS["inflate"]),
     "cuthunt": ("cuthunt", BEST_SETTINGS["cuthunt"]),
     "prunesweep": ("prunesweep", BEST_SETTINGS["prunesweep"]),
-    "prune-band": ("prunesweep", {**BEST_SETTINGS["prunesweep"], "COVER": "band"}),
-    "prune-auto": ("prunesweep", {**BEST_SETTINGS["prunesweep"], "COVER": "auto"}),
-}
+}  # the lane hybrid (prunesweep COVER band/auto) lost to both parents in round 3, so it is left out
 GRID = {"passesNeeded": [1, 2, 3], "scanSlow": [1, 2, 3], "mapKind": ["uniform", "ramp", "lines"], "sight": [1, 2]}
 WORST = [  # (passes, scan, map, sight): each method's worst 4-drone worlds in btb-suite-v1
     (3, 3, "lines", 1), (2, 3, "lines", 1), (3, 3, "ramp", 1),     # bous
