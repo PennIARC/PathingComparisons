@@ -405,6 +405,19 @@ def main():
         return described(choice, what, lambda: options[getattr(sim.planner, name)][1])
 
     results = load_benchmarks()
+
+    def best_settings(alg):
+        """The settings of the fastest clean benchmarked config for `alg`, or {} if none was benchmarked."""
+        ranked = results["ranked"] if results else []
+        return next((dict(c["settings"]) for c in ranked if c["alg"] == alg and c["clean"]), {})
+
+    def switch_alg(alg):
+        """Switches algorithm and loads its best benchmarked settings."""
+        sim.algSettings.update(best_settings(alg))
+        sim.set_alg(alg)
+
+    sim.algSettings.update(best_settings(sim.alg))
+    sim.reset()
     controls = panel.Panel((screen_width - PANEL_W, 0, PANEL_W, screen_height), [
         panel.Section("Status", [panel.Text(lambda: status_lines(sim))]),
         panel.Section("Playback", [
@@ -440,8 +453,8 @@ def main():
             ], visible=lambda: sim.mapKind == "lines"),
         ], open=False),
         panel.Section("Algorithm", [
-            *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(sim.set_alg)),
-                       "Which search flies the drones.", lambda: ALG_HELP[sim.alg]),
+            *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(switch_alg)),
+                       "Which search flies the drones. Switching loads its best benchmarked settings.", lambda: ALG_HELP[sim.alg]),
             *described(panel.Choice(lambda: f"turn penalty {sim.turnPenalty}", list(TURN_PENALTIES), lambda: sim.turnPenalty,
                                     stopped(sim.set_turn_penalty), str),
                        "Extra ticks a drone sits still for each 90-degree turn. A U-turn costs double."),
@@ -457,7 +470,7 @@ def main():
         ], open=False),
         panel.Section("Keys", [panel.Text(lambda: ["space: play / pause", "left / right: step back / forward (hold to repeat)",
                                                    "esc: quit"])], open=False),
-    ], font_panel, fonts["regular14"])
+    ], font_panel, fonts["regular14"], [fonts["bold19"], fonts["bold16"]])
 
     pygame.mouse.set_visible(False)
     step_timer = 0.0

@@ -15,6 +15,7 @@ GAP = 6          # space between rows and between widgets in a row
 INDENT = 12      # extra left margin per level of nesting
 SETTING_GAP = 10  # extra space above each setting (a control and its notes), about half a line of the panel font
 HEADER_COLOR = (150, 160, 190)
+HEADER_LINE = (3, 2)  # underline thickness of a top-level section header, then of nested ones
 NOTE_COLOR = (120, 126, 140)      # what a setting does
 OPTION_NOTE_COLOR = (170, 176, 190)  # what the selected option does
 TAB_ON_COLOR = (58, 74, 120)         # the selected tab, and the benchmark row for the current settings
@@ -270,10 +271,14 @@ class Section(Widget):
     With no title it is just a group: no header, no indent, always open (used to show controls only in some modes).
     """
 
+    header_fonts = None  # set by Panel
+
     def __init__(self, title, children, open=True, visible=None):
         self.title, self.children, self.open, self.visible = title, children, open, visible or (lambda: True)
+        self.depth = 0
 
     def layout(self, x, y, width, depth=0):
+        self.depth = depth
         titled = self.title is not None
         self.header = pygame.Rect(x, y, width, ROW_H if titled else 0)
         indent = INDENT if titled else 0
@@ -299,9 +304,13 @@ class Section(Widget):
     def draw(self, surface, font, mouse):
         if self.title is not None:
             arrow = "v" if self.open else ">"
+            level = min(self.depth, 1)
+            title_font = self.header_fonts[level] if self.header_fonts else font
             color = TEXT_COLOR if self.header.collidepoint(mouse) else HEADER_COLOR
-            drawText(surface, color, font, self.header.x, self.header.centery - font.get_height() / 2, f"{arrow}  {self.title}")
-            pygame.draw.line(surface, BUTTON_COLOR, (self.header.x, self.header.bottom - 2), (self.header.right, self.header.bottom - 2))
+            drawText(surface, color, title_font, self.header.x, self.header.centery - title_font.get_height() / 2, f"{arrow}  {self.title}")
+            thick = HEADER_LINE[level]
+            pygame.draw.rect(surface, HEADER_COLOR if level == 0 else BUTTON_HOVER_COLOR,
+                             (self.header.x, self.header.bottom - thick, self.header.width, thick))
         for child in self.shown:
             child.draw(surface, font, mouse)
 
@@ -318,8 +327,9 @@ class Section(Widget):
 class Panel:
     """The whole panel: a list of top-level Sections drawn down a column at `rect`."""
 
-    def __init__(self, rect, sections, font, small_font):
+    def __init__(self, rect, sections, font, small_font, header_fonts=None):
         self.rect, self.sections, self.font, self.small_font = pygame.Rect(rect), sections, font, small_font
+        self.header_fonts = header_fonts  # [top-level, nested] section title fonts; None uses `font`
         self.dragging = None  # the Slider being dragged, if any
         self.scroll = 0       # px the content is scrolled up by
         self.height = 0       # px of content at the last draw
@@ -331,6 +341,8 @@ class Panel:
                 widget.font = self.small_font if widget.small else self.font
             if isinstance(widget, Choice):
                 widget.tab_font = self.small_font
+            if isinstance(widget, Section):
+                widget.header_fonts = self.header_fonts
             for attr in ("children", "widgets"):
                 self._give_fonts(getattr(widget, attr, ()))
 
