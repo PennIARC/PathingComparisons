@@ -64,7 +64,8 @@ request_memory = 512MB
 request_disk   = 1GB
 # Exclude Montana's Tempest site (runFindings/README.md lesson 1) and CPUs older than x86-64-v2: numpy 2.x crashed with
 # SIGILL (exit 132) on AMD Opteron 6172 slots in btb-morris-v2. No comment after a value: HTCondor parses it as part of it.
-requirements = (GLIDEIN_ResourceName =!= "MTState-Tempest-CE1") && (Microarch =?= "x86_64-v2" || Microarch =?= "x86_64-v3" || Microarch =?= "x86_64-v4")
+# MSU-DataMachine's acm-0xx hosts caused most of the OSDF TLS-certificate holds (runFindings/README.md lesson 22).
+requirements = (GLIDEIN_ResourceName =!= "MTState-Tempest-CE1") && (GLIDEIN_Site =!= "MSU-DataMachine") && (Microarch =?= "x86_64-v2" || Microarch =?= "x86_64-v3" || Microarch =?= "x86_64-v4")
 
 # Input-transfer holds (code 13) from execution points that can't verify the OSDF caches' TLS certificates were seen at
 # several sites (MSU-DataMachine, CHTC-Spark); release them after 5 min so they match elsewhere. Not yet verified.
