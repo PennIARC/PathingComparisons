@@ -66,9 +66,10 @@ def step_ok(a, b, eight):
     return max(dx, dy) == 1 if eight else dx + dy == 1
 
 
-def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings=None, sensing=None):
+def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings=None, sensing=None, mapKind="uniform", mapParams=None,
+            height=BENCH_HEIGHT):
     sim = Simulation(alg=alg, mineRate=rate, seed=seed, turnPenalty=turnPenalty, maxClearance=maxClearance, algSettings=settings,
-                     height=BENCH_HEIGHT, sensing=sensing)
+                     height=height, sensing=sensing, mapKind=mapKind, mapParams=mapParams)
     eight = sim.sensing["eightWay"]
     problems = []
     started = time.perf_counter()

@@ -1,0 +1,178 @@
+{
+ "seeds": 10,
+ "height": 75,
+ "maps": {
+  "uni 2.25%": {
+   "kind": "uniform",
+   "rate": 0.0225
+  },
+  "uni 5%": {
+   "kind": "uniform",
+   "rate": 0.05
+  },
+  "ramp 2->3%": {
+   "kind": "ramp",
+   "params": {
+    "rampBottom": 0.02,
+    "rampTop": 0.03
+   }
+  },
+  "ramp 1->4%": {
+   "kind": "ramp",
+   "params": {
+    "rampBottom": 0.01,
+    "rampTop": 0.04
+   }
+  },
+  "ramp 3->2%": {
+   "kind": "ramp",
+   "params": {
+    "rampBottom": 0.03,
+    "rampTop": 0.02
+   }
+  },
+  "ramp 0.5->5%": {
+   "kind": "ramp",
+   "params": {
+    "rampBottom": 0.005,
+    "rampTop": 0.05
+   }
+  },
+  "lines default": {
+   "kind": "lines",
+   "params": {}
+  },
+  "lines gapWidth=3": {
+   "kind": "lines",
+   "params": {
+    "gapWidth": 3
+   }
+  },
+  "lines gapWidth=5": {
+   "kind": "lines",
+   "params": {
+    "gapWidth": 5
+   }
+  },
+  "lines hLines=2": {
+   "kind": "lines",
+   "params": {
+    "hLines": 2
+   }
+  },
+  "lines hLines=6": {
+   "kind": "lines",
+   "params": {
+    "hLines": 6
+   }
+  },
+  "lines vLines=0": {
+   "kind": "lines",
+   "params": {
+    "vLines": 0
+   }
+  },
+  "lines vLines=24": {
+   "kind": "lines",
+   "params": {
+    "vLines": 24
+   }
+  },
+  "lines vLength=5": {
+   "kind": "lines",
+   "params": {
+    "vLength": 5
+   }
+  },
+  "lines vLength=12": {
+   "kind": "lines",
+   "params": {
+    "vLength": 12
+   }
+  }
+ },
+ "algs": {
+  "bous": {
+   "alg": "bous"
+  },
+  "sweepband": {
+   "alg": "sweepband",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_MODE": "map",
+    "SIDE_WEIGHT": 0.5,
+    "EXPLORE": "all"
+   }
+  },
+  "inf1": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_MODE": "map",
+    "SIDE_WEIGHT": 0.5,
+    "EXPLORE": "all"
+   }
+  },
+  "inf2": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_MODE": "map",
+    "SIDE_WEIGHT": 0.2,
+    "EXPLORE": "all"
+   }
+  },
+  "inf3": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_MODE": "map",
+    "SIDE_WEIGHT": 0.25,
+    "EXPLORE": "all"
+   }
+  },
+  "inf4": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_MODE": "map",
+    "SIDE_WEIGHT": 0.05,
+    "EXPLORE": "all"
+   }
+  },
+  "inf5": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_MODE": "map",
+    "SIDE_WEIGHT": 0.1,
+    "EXPLORE": "all"
+   }
+  },
+  "inf1-one": {
+   "alg": "inflate",
+   "settings": {
+    "SCORE": "travel",
+    "SHARE": "slabs",
+    "SIDE_MODE": "map",
+    "SIDE_WEIGHT": 0.5,
+    "EXPLORE": "one"
+   }
+  }
+ },
+ "sensing": {
+  "perfect": {},
+  "artifact": {
+   "hitRate": 0.9,
+   "passesNeeded": 2,
+   "scanSlow": 2,
+   "eightWay": true
+  }
+ }
+}
