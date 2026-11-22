@@ -1,0 +1,135 @@
+# Decisions
+
+Design decisions made with the user, newest section last. Each entry says what was decided and, where given, why.
+
+## Project setup and workflow (2026-11-21)
+
+- git init the folder, then read the Claude artifact (Inflate sim) as the reference.
+- Copy the GUI and helper files from ../PathPlanning, everything except its pathing algorithm, and rename obstacles to mines.
+- Copy PathPlanning's .gitignore (user approved).
+- Docs come later; empty the README for now.
+- Commit regularly, with one commit before any pathing code was written.
+- For questions about the iterative A* optimum, use the GridTesting repo (github.com/PennIARC/GridTesting, local clone in PycharmProjects) as the reference implementation.
+- The artifact may be cloned locally into a gitignored folder (saved under `reference/`).
+- groundTruth.py (LKH coverage benchmark from PathPlanning) deleted: it measures coverage, not widest-path finding. benchmark.py plus the iterative-A* optimum replace it.
+
+## Sim model (2026-11-21)
+
+- A simpler version of the artifact sim: perfect sensing, 100% confidence in the 3x3 area around each drone, no false positives, no missed mines. (Noisy sensing was added later as settings; see "Noisy sensing" below.)
+- Drones move cardinally only (no diagonals).
+- Exactly 4 drones.
+- Drones fly over mines freely, since they are airborne; only other drones block a drone. This differs from the old PathPlanning sim, where mines blocked drones.
+- Every move costs 1 tick, plus a turn penalty setting: +/- buttons with a readout, values 0, 1 or 2, default 0. It counts extra ticks per 90 degree turn, a U-turn counting as two. The user chose this over keeping free turns or adopting the full artifact physics.
+
+## Optimal path definition (2026-11-21)
+
+- The optimal path is the widest path connecting the endpoints; equal widths are ranked by length, shortest wins.
+- Precompute it per map with iterative A*, raising the width (growing mines outward as boundaries) until no path connects the endpoints.
+- Endpoints: start at the bottom-centre cell (where drones launch), reaching any cell in the top row counts. Asked again when comparing with GridTesting (which goes fixed cell to fixed cell); the user kept cell to far edge.
+- The field's left/right edges count as mine walls when measuring width. Asked again against GridTesting (no walls); kept, because a person can't walk off the field.
+- Ranking stays width first, then length, not GridTesting's score W / ((1+B) * L).
+- Mines grow as diamonds (Manhattan distance), like GridTesting, replacing the earlier squares (Chebyshev, as in the artifact). Consistent with cardinal moves.
+- Width is shown as clearance k (every path cell at least k steps from a mine, k=1 just avoids mines), not GridTesting's width k-1.
+- An alg stops once its width is proven, not once width and length are both proven. Ticks are the score; width and length against the optimum are a quality column, so a fast alg can trade a little length for time.
+- When an alg proves its width it reports the shortest path at that width using only cells it has seen (proposed, not confirmed: the user asked what this meant and the next question moved on).
+
+## Field, mines and drone launch (2026-11-21)
+
+- Field is the IARC size, 40 x 150 (2 ft cells), like GridTesting. Default mines about 2.25% uniform (135 on the full field), with the 3 rows at each end kept clear. Density stays a slider. This replaced 30 x 60 with 8% clustered mines.
+- Mine clustering and spawn rounds removed: uniform random spawning only.
+- Drone launch: first answered "3 apart, like the artifact" (views tile with no overlap); the user then reversed it to 4 adjacent cells on the first row.
+
+## Algorithms (2026-11-21)
+
+- Port the core of the artifact's Inflate into one algs file.
+- Baseline boustrophedon (lawnmower, "bous") added as an alg to compare against.
+- Planned: an "intelligent boustrophedon" designed from scratch to compare with Inflate (not yet built).
+- Scoring: "step count" means ticks until the alg declares its path (4 drones move in parallel, 1 cell per tick), not total drone moves.
+- Clearance cap (artifact maxClear 5): made a GUI +/- setting, default 5, range 1 to 20 (20 is effectively no cap on a 40-wide field), with a matching benchmark flag. The user asked how the cap saved Inflate scanning before choosing.
+- Inflate's fallback team (one drone certifying while the others explore) dropped: with perfect sensing there is nothing to certify, so all 4 drones share the band.
+
+## Inflate heuristics (2026-11-21)
+
+Goal from the user: use travel time between legs to improve Inflate.
+
+- Leg score: cells seen / (transit + leg length + 1), a plain rate with no tuning knob ("travel"). The artifact score stays as an option.
+- Turns are not counted in the leg score, keeping it independent of the turn setting.
+- Cells seen on the trip count toward the leg's value, and the drone takes whichever of the two L-shaped trips sees more unclaimed band cells.
+- Leg sharing: the user worked through cases where reassigning all drones beats, ties or loses to one idle drone picking. Decision: no reshuffling on every new mine, because one detection can be reversed by the next and that adds noise to the paths. Prioritise searching regions in swaths, and pick by benchmark.
+- Swath modes: build all three (fixed row slabs, zones along the path, block pipeline) as settings and benchmark. Final sharing options: greedy, global, finish, slabs, zones, blocks, halves.
+- Path hold (keep the path unless a mine falls in its band or k changes): built as a setting to benchmark against replanning on every mine.
+- Left/right affinity, from the user's observation that the next search zone flips between sides and drones re-fly seen ground: drones 0-1 favour the left, 2-3 the right.
+  - Left/right measured against the sides of the path.
+  - Soft weight on other-side cells, picked by benchmark (w = 0, 0.25, 0.5 first).
+  - How two drones on one side split it: benchmark all three options (near/far halves, side weight on the existing sharing modes, free within side). Built as the side weight plus a "halves" sharing mode.
+  - Later the user asked for map-fixed halves too (SIDE_MODE "map"), tested at w = 0, 0.05, 0.1, 0.2, 0.5 with greedy and the best other settings.
+
+## Benchmark findings that drove decisions (2026-11-21)
+
+- Turn penalty 2 slows Inflate about 40%.
+- First 24-config grid: path hold was identical to off in all 48 pairings (A* already returns the same path), so the grid was rerun with it fixed off; it defaults to off. Travel score beat the artifact score in almost every sharing mode; travel + slabs ran about 25% faster than the artifact setup. The lawnmower stayed well ahead, but its path came out 2-3% longer than the best.
+- Hangs with travel + greedy (idle drones parked in a busy drone's way) led to parked-drone and head-on rerouting fixes; the 540-run side-weight grid then had 0 hangs.
+- Path-side weighting gained nothing reliable; sharing mode mattered more than side weight.
+- Map halves at w = 0 was the only clear win for greedy (about 6-7% faster, tighter worst case); any w above 0 behaved like no weight.
+- Full grid (361 configs x 2 densities x 10 seeds): lawnmower wins by about 31%. Best Inflate is travel + slabs + map halves (w 0.2 to 0.5 about equal). Travel scoring takes every top Inflate spot. Hold path changed nothing on any map.
+
+## Benchmarking conventions (2026-11-21)
+
+- Score is ticks; benchmarks run at turn penalty 0 by default.
+- Heuristic comparisons run as a full grid of every setting combination (not one setting at a time), on 4 worker processes at background priority.
+- All future benchmarks use 10 seeds instead of 20 and a 75-row map instead of 150. The user then clarified that the GUI stays at 150 rows; only benchmarks use 75 (BENCH_HEIGHT).
+- Full-grid results are saved to `results/benchmarks.json` and shown in the panel.
+
+## GUI and side panel (2026-11-21)
+
+- Playback speed doubled.
+- Controls reorganised into a collapsible side panel on the right, with foldable sections (Playback, Map, Algorithm with the Inflate heuristics).
+- A fourth grid, second from the left, draws Inflate's most recent trips between legs and its current leg allocations.
+- Every setting is viewable and changeable in the panel, each option and setting with a short description (1-2 sentences, written with /humanize).
+- Choice arrow buttons wrap around (later removed); -/+ steppers keep hard limits.
+- Panel made wider so the font can be larger.
+- Panel shows benchmark results for every settings combination, ordered by performance; clicking a row loads that config. Each setting shows all its options as short tabs (first 2-3 letters) so they are visible at a glance.
+- With tabs in place, the `< >` arrow buttons were removed ("remove the arrow keys now that there are buttons"); the clearance cap keeps -/+.
+- All sections start folded except Status and Algorithm.
+
+## Fonts (2026-11-21)
+
+- fontDict.py loads fonts lazily (a dict that builds a font on first lookup) so the GUI stays under macOS's default 256 open-file limit, with no change needed in main.py, so it drops into past projects.
+- The user then asked for a minimal version with no comments and no abstruse methods; the custom get(), `in` check and key validation were dropped.
+
+<!-- BACKFILL: earlier decisions go above this line -->
+
+## Panel and maps (2026-11-21)
+
+- Half a line (about 10px) of extra space above each setting in the side panel; notes stay tight under their control.
+- Section titles are more distinct: top-level bold 19 with a 3px underline, nested bold 16 with 2px.
+- Switching algorithm (and startup) loads that algorithm's fastest clean benchmarked settings.
+- Two new map kinds besides uniform:
+  - ramp: each cell is a mine by chance; the rate interpolates linearly from the bottom row (default 2%) to the top row (default 3%). Two sliders.
+  - lines: 3-5 full-width horizontal lines at random rows, each with a 1-3 wide gap in the middle third, plus vertical lines 5-10 long scattered over the map. Four sliders: median gap width (spread 2, so median +-1), number of horizontal lines (median +-1, default 4), number of vertical lines (exact, default 12), median vertical length (spread 5, min length capped at 3).
+  - "Spread" means the full range of values, matching the defaults the user gave.
+- Planned: benchmark the ramp and lines maps on the top x configs from the full grid, with slider variations. x and the slider values are still to be given by the user.
+
+## Noisy sensing, to explain why Inflate wins in the artifact but loses here (2026-11-21)
+
+Goal: remove every confounder between this sim and the Claude artifact, so we can confirm why the lawnmower beats Inflate here.
+
+- Structure: settings on the existing sim, not a separate fork. Defaults reproduce today's sim exactly (checked against the committed benchmark numbers); an "artifact-like" preset turns everything on.
+- Detection: flat 90% hit rate over the whole 3x3 footprint, like the artifact (no Gaussian falloff).
+- Hit rate and confidence are merged: a detection is certain (no false positives); a miss genuinely reports "clear", so a mine found on a later pass can change the best path and trigger a replan. False positives are left out because they only cause detours.
+- A look is one reading per cell per pass (one straight scan leg), not per tick, matching the artifact.
+- Certification is per cell: every cell in the final path's band (cells within k-1 of the path) needs N clean passes before the path can be submitted. N is a setting, default 2 (1% chance of missing a given mine). No prior or Bayes update: the user asked why a prior was needed, and a pass count is equivalent for a per-cell rule.
+- Confounders made switchable, defaulting to the artifact's value:
+  - scanning 2x slower than travel; a drone either scans (2 ticks per cell, reads) or travels (1 tick per cell, blind);
+  - 8-way moves with Chebyshev clearance; diagonals cost sqrt(2) both in flight time (fractional time carried per drone) and in the path-length tiebreak.
+- Not changed: turn cost stays the existing 0/1/2 setting (the artifact's 2 ticks per 45 degrees was not adopted); 4 drones and our densities stay.
+- Algorithms:
+  - bous re-sweeps the whole field and stops as soon as the band is certified;
+  - a new sweep-then-band algorithm: one full sweep, then flies only the current best path's band until certified;
+  - Inflate gets a setting with both options: "explore at 1" (one pass counts as provisionally clear while bisecting; only the final band is re-flown to N) and "N everywhere".
+- Noise is keyed by (map seed, cell, look number) so every algorithm gets the same luck.
+- Benchmarks keep ticks as the score and add columns for runs whose claimed clearance exceeds the true one and runs whose path crosses a mine.
+
+## Global CLAUDE.md (2026-11-21)
+
+- Added a "Progress Logging for Long Scripts" rule: scripts expected to run over about 30s log units done / total and elapsed time (Claude computes the ETA), every 1-5% or 10-30s, flushed, with a bound when no total is known; tools Claude didn't write use their own progress flags or are left alone with a note that no ETA is possible. The user asked for no "not a line to measure" phrase, no rhetorical question, and no trailing periods on bullets.
