@@ -89,6 +89,10 @@ class Pilot(BasePlanner):
             n = len(held) - len(points)
             if n >= 0 and held[n:] == points:
                 self.pos[i] = max(self.pos[i], n)
+                return
+            # the same order lengthened at its end (planner.appends()): it overlaps the tail of what is held, or follows it
+            j = next((j for j in range(len(held) + 1) if points[:len(held) - j] == held[j:] and len(points) >= len(held) - j))
+            self.orders[i] = (orderId, held[:j] + list(points))
             return
         self.orders[i] = (orderId, list(points))
         self.pos[i] = 0
@@ -110,6 +114,12 @@ class Pilot(BasePlanner):
                 near = max(abs(drone.position[0] - target[0]), abs(drone.position[1] - target[1])) == 1
                 drone.set_scanning(scan is True or (scan == "enter" and near))
             self.step_towards(drone, target)
+            # a step straight back to the cell it just left undoes a sidestep round parked drones (they never move here, so
+            # the drone would swing back and forth for ever): take the first step of the shortest way round them instead
+            if drone.route and len(drone.trail) >= 2 and drone.route[0] == drone.trail[-2]:
+                around = self.step_around(drone.position, target, self.blocked_cells(drone))
+                if around:
+                    drone.route = [around]
 
 
 class Link:
@@ -187,7 +197,11 @@ class Link:
         points = self.sim.planner.orders(proxy)
         orderId, prev, jobs = self.sent[i]
         if prev is None or proxy.orderCount != jobs or len(points) > len(prev) or prev[len(prev) - len(points):] != points:
-            orderId += 1
+            # a planner that lengthens orders in place (Inflate REFILL): still the same job if the new list picks up
+            # somewhere inside the last one and only adds cells at its end
+            if not (prev and proxy.orderCount == jobs and self.sim.planner.appends()
+                    and any(points[:len(prev) - j] == prev[j:] and len(points) >= len(prev) - j for j in range(len(prev)))):
+                orderId += 1
         self.sent[i] = (orderId, points, proxy.orderCount)
         return orderId, points
 

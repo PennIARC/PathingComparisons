@@ -230,6 +230,19 @@ class CutHunt(Inflate):
             if leg:
                 self.take(drone, leg)
 
+    def next_leg(self, drone, exclude):
+        """Queued orders (Inflate's QUEUE / FALLBACK): the next leg as a band drone picks it, hunt cells weighted."""
+        cutOpen = {c for c in self.cutNeed if c not in self.claims} - exclude
+        pool = self.open_cells(drone) - exclude
+        weight = {}
+        if self.CUT_WEIGHT > 0 and cutOpen:
+            pool |= cutOpen
+            weight = dict.fromkeys(cutOpen, self.CUT_WEIGHT)
+        leg = self.weighted_leg(drone, pool, weight) if pool else None
+        if leg is None and cutOpen:
+            leg = self.weighted_leg(drone, cutOpen, {})
+        return leg
+
     def weighted_leg(self, drone, cells, weight):
         """Inflate.best_leg with an explicit cell -> value map (cells not listed are worth 1)."""
         if not cells:
