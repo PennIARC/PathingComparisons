@@ -1,0 +1,208 @@
+"""Communication limits and position drift: the sim's `comms` settings (empty means off, so old results reproduce).
+
+Communication (on when any of period / latency / loss is set). The central planner runs
+on one drone and works from its own copy of the map, which only learns a drone's readings
+when that drone's report gets through:
+  period    ticks between a drone's report attempts (drone i tries when (tick + i) % period == 0)
+  latency   ticks a message takes to arrive
+  loss      chance a message is lost; a lost report's readings are re-sent with the next one
+Each report also carries the drone's position, which is all the planner knows of where it
+is. Orders go the other way on the same schedule: the planner's current waypoints for a
+drone (its route, leg or lane). A drone keeps flying the last order it received and then
+hovers; it avoids the other drones locally. The planner sees only what has arrived, so
+its proof is declared from received readings only.
+
+Drift (position error, RTK is not allowed):
+  drift     sigma in cells of an Ornstein-Uhlenbeck error per drone and axis (0 = off)
+  driftRho  the error's correlation from one tick to the next
+  bias      (dx, dy) cells added to the error
+A drone reads the cells around its true cell but records each reading at true cell + error
+(rounded). Drones steer by their true cells, so movement rules hold on true positions;
+recording the reading off by the error is the same outcome as steering by a wrong belief.
+Fixes against drift:
+  margin    cells added around every recorded mine in the planner's clearance maps
+  lanePitch "tile": lanes 2 * sight + 1 apart (views tile the width); "overlap": 2 * sight apart
+            (bous, sweepband and prunesweep lanes)
+"""
+import math
+import random
+
+from Drones import spawn_drones
+from Grid import Grid
+from algs import BasePlanner
+
+DEFAULTS = {"period": 1, "latency": 0, "loss": 0.0, "drift": 0.0, "driftRho": 0.95, "bias": (0, 0), "margin": 0, "lanePitch": "tile"}
+LINK_KEYS = ("period", "latency", "loss")
+
+
+def settings(comms):
+    return {**DEFAULTS, **comms}
+
+
+def linked(comms):
+    return any(k in comms for k in LINK_KEYS)
+
+
+def drifting(comms):
+    c = settings(comms)
+    return bool(c["drift"]) or any(c["bias"])
+
+
+class Drift:
+    """Per-drone Ornstein-Uhlenbeck position error; `offset[i]` is drone i's rounded error this tick."""
+
+    def __init__(self, sim):
+        c = settings(sim.comms)
+        self.sigma, self.rho, self.bias = float(c["drift"]), float(c["driftRho"]), tuple(c["bias"])
+        self.rng = random.Random(f"drift,{sim.seed}")
+        self.err = {d.index: [0.0, 0.0] for d in sim.drones}  # drones are calibrated at launch
+        self.offset = {}
+        self._round()
+
+    def _round(self):
+        self.offset = {i: (round(e[0] + self.bias[0]), round(e[1] + self.bias[1])) for i, e in self.err.items()}
+
+    def update(self):
+        kick = self.sigma * math.sqrt(1 - self.rho * self.rho)
+        for e in self.err.values():
+            for a in range(2):
+                e[a] = e[a] * self.rho + (self.rng.gauss(0, kick) if kick else 0.0)
+        self._round()
+
+
+class Pilot(BasePlanner):
+    """What runs on each drone: flies its last received order, avoiding the other drones."""
+
+    def __init__(self, grid, drones, eightWay):
+        super().__init__(grid, drones, set())
+        self.eightWay = eightWay
+        self.orders = {d.index: (None, []) for d in drones}  # drone index -> (order id, [(cell, scan)])
+        self.pos = {d.index: 0 for d in drones}               # drone index -> waypoints of that order reached
+
+    def parked(self, drone):
+        return self.pos[drone.index] >= len(self.orders[drone.index][1])
+
+    def receive(self, drone, orderId, points):
+        i = drone.index
+        current, held = self.orders[i]
+        if orderId == current:  # the same order with waypoints ticked off by the planner: skip ahead, never back
+            n = len(held) - len(points)
+            if n >= 0 and held[n:] == points:
+                self.pos[i] = max(self.pos[i], n)
+            return
+        self.orders[i] = (orderId, list(points))
+        self.pos[i] = 0
+        drone.new_pass()  # a fresh order is a fresh pass, as when a planner hands out a leg
+
+    def drive(self, scanSlow):
+        for drone in self.drones:
+            i = drone.index
+            points = self.orders[i][1]
+            while self.pos[i] < len(points) and self.reached(drone, points[self.pos[i]][0]):
+                self.pos[i] += 1
+            if self.pos[i] >= len(points):
+                drone.route = []
+                if scanSlow > 1:
+                    drone.set_scanning(False)
+                continue
+            target, scan = points[self.pos[i]]
+            if scanSlow > 1:
+                near = max(abs(drone.position[0] - target[0]), abs(drone.position[1] - target[1])) == 1
+                drone.set_scanning(scan is True or (scan == "enter" and near))
+            self.step_towards(drone, target)
+
+
+class Link:
+    """The planner's view (its own map, mine set and stand-in drones) and the message queues to and from the drones."""
+
+    def __init__(self, sim):
+        c = settings(sim.comms)
+        self.sim = sim
+        self.period, self.latency, self.loss = max(1, int(c["period"])), int(c["latency"]), float(c["loss"])
+        self.rng = random.Random(f"comms,{sim.seed}")
+        self.plannerMap = Grid(*sim.size)
+        self.plannerMines = set()
+        self.proxies = spawn_drones(self.plannerMap, self.plannerMines, {}, sim.numDrones, sim.spawn, sim.sensing["sight"])
+        self.pilot = Pilot(sim.liveMap, sim.drones, sim.sensing["eightWay"])
+        for d in sim.drones:
+            d.outbox = []
+        self.up = []    # (arrival tick, drone index, readings, position, id of the order it holds, finished that order)
+        self.down = []  # (arrival tick, drone index, order id, waypoints)
+        self.sent = {d.index: (0, None, 0) for d in sim.drones}  # drone index -> (order id, waypoints, jobs) last computed
+        self.reports = self.lost = 0
+
+    # ---------------- Uplink: readings and positions
+
+    def _apply(self, i, readings, position):
+        grid = self.plannerMap
+        for x, y, isMine in readings:
+            cell = grid.cells[y][x]
+            if cell.isMine:
+                continue
+            cell.looks += 1
+            if isMine:
+                self.plannerMines.add((x, y))
+            grid.set_cell(x, y, searched=True, isMine=isMine)
+        self.proxies[i].position = position
+        grid.touch()
+
+    def _due(self, tick, i):
+        return (tick + i) % self.period == 0
+
+    def _lost(self):
+        lost = self.loss > 0 and self.rng.random() < self.loss
+        self.lost += lost
+        return lost
+
+    # ---------------- Downlink: orders
+
+    def _order(self, i):
+        """(order id, waypoints) the planner would send drone i now; the id changes when it is a new job, not just progress."""
+        proxy = self.proxies[i]
+        points = self.sim.planner.orders(proxy)
+        orderId, prev, jobs = self.sent[i]
+        if prev is None or proxy.orderCount != jobs or len(points) > len(prev) or prev[len(prev) - len(points):] != points:
+            orderId += 1
+        self.sent[i] = (orderId, points, proxy.orderCount)
+        return orderId, points
+
+    # ---------------- Per tick
+
+    def start(self):
+        """Tick 0: the launch briefing gets through (initial readings and positions up, first orders down)."""
+        for d in self.sim.drones:
+            self._apply(d.index, d.outbox, d.position)
+            d.outbox = []
+        self.sim.planner.assign()
+        if not self.sim.planner.done:
+            for d in self.sim.drones:
+                self.pilot.receive(d, *self._order(d.index))
+        self.pilot.drive(self.sim.sensing["scanSlow"])
+
+    def exchange(self, tick):
+        sim = self.sim
+        for d in sim.drones:
+            if self._due(tick, d.index):
+                if not self._lost():
+                    self.up.append((tick + self.latency, d.index, d.outbox, d.position, self.pilot.orders[d.index][0], self.pilot.parked(d)))
+                    d.outbox = []
+        arrived = [m for m in self.up if m[0] <= tick]
+        self.up = [m for m in self.up if m[0] > tick]
+        for _, i, readings, position, orderId, finished in arrived:
+            self._apply(i, readings, position)
+            if finished and orderId == self.sent[i][0]:  # it flew the planner's latest order to the end
+                sim.planner.order_done(self.proxies[i])
+            self.reports += 1
+        sim.planner.plan(tick)
+        if sim.planner.done:
+            return
+        for d in sim.drones:
+            if self._due(tick, d.index):
+                order = self._order(d.index)
+                if not self._lost():
+                    self.down.append((tick + self.latency, d.index, *order))
+        arrived = [m for m in self.down if m[0] <= tick]
+        self.down = [m for m in self.down if m[0] > tick]
+        for _, i, orderId, points in arrived:
+            self.pilot.receive(sim.drones[i], orderId, points)
+        self.pilot.drive(sim.sensing["scanSlow"])

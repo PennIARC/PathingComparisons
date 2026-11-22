@@ -56,7 +56,7 @@ def check_path(sim, result):
         problems.append("path is not a walk of single steps")
     mines = np.array([[cell.isMine for cell in row] for row in sim.world.cells])
     actual = clearance.path_width(path, mines, eight)
-    if actual < k and sim.sensing["hitRate"] >= 1:
+    if actual < k and sim.sensing["hitRate"] >= 1 and not sim.drift:  # drift mis-places readings: an expected outcome too
         problems.append(f"path claims clearance {k} but has {actual}")
     return problems, actual
 

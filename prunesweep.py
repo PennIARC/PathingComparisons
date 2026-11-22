@@ -129,7 +129,7 @@ class PruneSweep(BasePlanner):
     def build_lanes(self):
         width = self.grid.width
         r = self.sight  # lanes one footprint (2 * sight + 1 columns) apart, so the views tile the width
-        self.centres = sorted({min(cx, width - 1 - r) for cx in range(r, width + r, 2 * r + 1)})
+        self.centres = sorted({min(cx, width - 1 - r) for cx in range(r, width + r, self.lane_pitch())})
         self.laneCols = {c: [] for c in self.centres}
         for col in range(width):
             self.laneCols[min(self.centres, key=lambda c: (abs(c - col), c))].append(col)
@@ -298,6 +298,7 @@ class PruneSweep(BasePlanner):
     def take(self, drone, seg):
         lane, entry, end = seg
         drone.new_pass()
+        drone.orderCount += 1
         if drone.position == entry:
             # It has not read from here on this pass (and can't without moving): start one row further back, or fly
             # the short leg the other way round, so every row of the segment is read
@@ -308,6 +309,16 @@ class PruneSweep(BasePlanner):
                 entry, end = end, entry
         self.jobs[drone.index] = {"lane": lane, "entry": entry, "end": end, "scan": False}
         self.stall[drone.index] = (drone.position, 0)
+
+    def orders(self, drone):
+        job = self.jobs.get(drone.index)
+        if not job:
+            return []
+        return [(job["end"], True)] if job["scan"] else [(job["entry"], "enter"), (job["end"], True)]
+
+    def order_done(self, drone):
+        self.jobs.pop(drone.index, None)
+        self.stall.pop(drone.index, None)
 
     def move(self):
         for drone in self.drones:

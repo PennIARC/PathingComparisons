@@ -27,6 +27,7 @@ import itertools
 import math
 
 import numpy as np
+from scipy import ndimage
 
 import clearance
 from Grid import NEIGHBOURS
@@ -47,6 +48,8 @@ class BasePlanner:
         self.scanSlow = 1      # ticks per cell while scanning; above 1, travel between scan legs is blind; set by the sim
         self.eightWay = False  # 8-way moves and Chebyshev clearance; set by the sim
         self.sight = 1         # footprint radius of every drone; set by the sim
+        self.mineMargin = 0    # cells added around every recorded mine in the clearance maps (drift fix, comms.py); set by the sim
+        self.lanePitch = "tile"  # lane spacing for lane planners: "tile" 2 * sight + 1, "overlap" 2 * sight (drift fix); set by the sim
         self.replans = 0       # times the planner re-picked its target, for diagnostics
         self.done = False
         self.result = None
@@ -71,7 +74,12 @@ class BasePlanner:
         mask = np.zeros((self.grid.height, self.grid.width), dtype=bool)
         for x, y in self.mines:
             mask[y, x] = True
+        if self.mineMargin and self.mines:  # drift: treat every recorded mine as bigger
+            mask = ndimage.binary_dilation(mask, structure=np.ones((3, 3), dtype=bool), iterations=self.mineMargin)
         return mask
+
+    def lane_pitch(self):
+        return 2 * self.sight + (0 if self.lanePitch == "overlap" else 1)
 
     def looks_mask(self):
         return np.array([[cell.looks for cell in row] for row in self.grid.cells])
@@ -125,6 +133,17 @@ class BasePlanner:
     def parked(self, drone):
         """True if the drone has no work left to fly. Planners override this with their own bookkeeping."""
         return not drone.route
+
+    def orders(self, drone):
+        """The waypoints the planner wants the drone to fly, as [(cell, scan)], for limited comms (comms.py).
+
+        scan: True scans on the way to the cell, False travels blind, "enter" scans only the last step into it.
+        """
+        return [(cell, True) for cell in drone.route]
+
+    def order_done(self, drone):
+        """Limited comms: the drone reported it finished its current order, which the planner may not have seen it do."""
+        drone.route = []
 
     def steps(self, a, b):
         """Ticks of flying between two cells at full speed: Manhattan, or octile with 8-way moves."""
@@ -486,8 +505,20 @@ class Inflate(BasePlanner):
                 if leg:
                     self.take(drone, leg)
 
+    def orders(self, drone):
+        points = self.legs.get(drone.index) or []
+        start = self.legStart.get(drone.index)
+        if start not in points:
+            return [(cell, True) for cell in points]
+        k = points.index(start)
+        return [(cell, False if j < k else "enter" if j == k else True) for j, cell in enumerate(points)]
+
+    def order_done(self, drone):
+        self.legs[drone.index] = []
+
     def take(self, drone, leg):
         drone.new_pass()  # a fresh leg is a fresh pass, as in the artifact
+        drone.orderCount += 1
         for cell in leg["seen"]:
             self.claims[cell] = drone.index
         points = []
@@ -742,7 +773,7 @@ class Sweeps:
     def build_lanes(self):
         width = self.grid.width
         r = self.sight
-        centres = sorted({min(cx, width - 1 - r) for cx in range(r, width + r, 2 * r + 1)})  # so the views tile the width
+        centres = sorted({min(cx, width - 1 - r) for cx in range(r, width + r, self.lane_pitch())})  # so the views tile the width
         n = len(self.drones)
         self.lanes = {}  # drone index -> lane centres it sweeps
         for k, drone in enumerate(sorted(self.drones, key=lambda d: d.position[0])):
@@ -762,6 +793,12 @@ class Sweeps:
             y = end
         return points
 
+    def orders(self, drone):
+        return list(self.waypoints.get(drone.index) or [])
+
+    def order_done(self, drone):
+        self.waypoints[drone.index] = []
+
     def fly_sweeps(self, again):
         """Moves each drone along its sweep; a drone that finishes starts another if `again`."""
         for drone in self.drones:
@@ -770,6 +807,7 @@ class Sweeps:
                 points.pop(0)
             if not points and again:
                 points += self.sweep(drone)
+                drone.orderCount += 1
                 while points and self.reached(drone, points[0][0]):
                     points.pop(0)
             if self.scanSlow > 1:
@@ -802,7 +840,8 @@ class Boustrophedon(Sweeps, BasePlanner):
     def plan(self, tick=0):
         if self.done or self.check_proven():
             return
-        self.fly_sweeps(again=self.passesNeeded > 1)
+        # every drone done but no proof (drift can leave cells unrecorded): sweep again; never happens with exact positions
+        self.fly_sweeps(again=self.passesNeeded > 1 or not any(self.waypoints.values()))
 
 
 class SweepBand(Sweeps, Inflate):
@@ -818,6 +857,12 @@ class SweepBand(Sweeps, Inflate):
 
     def parked(self, drone):
         return not self.waypoints.get(drone.index) if self.sweeping else Inflate.parked(self, drone)
+
+    def orders(self, drone):
+        return Sweeps.orders(self, drone) if self.sweeping else Inflate.orders(self, drone)
+
+    def order_done(self, drone):
+        Sweeps.order_done(self, drone) if self.sweeping else Inflate.order_done(self, drone)
 
     def assign(self):
         self.build_lanes()
