@@ -9,6 +9,7 @@ in it is copied into the result. The job stops starting new runs after
 was seen killing jobs) and records the ids it skipped, so they can be rerun.
 """
 import argparse
+import gzip
 import json
 import os
 import sys
@@ -40,7 +41,8 @@ if __name__ == "__main__":
     parser.add_argument("--out", default="outputs")
     parser.add_argument("--budget", type=float, default=840)
     args = parser.parse_args()
-    tasks = [json.loads(line) for i, line in enumerate(open(args.tasks)) if i % args.jobs == args.index]
+    opener = gzip.open if args.tasks.endswith(".gz") else open
+    tasks = [json.loads(line) for i, line in enumerate(opener(args.tasks, "rt")) if i % args.jobs == args.index]
     os.makedirs(args.out, exist_ok=True)
     started = time.time()
     skipped = []

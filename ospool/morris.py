@@ -1,6 +1,6 @@
 """Morris screening over world and algorithm factors: which ones change the result, and how much.
 
-    python3 ospool/morris.py make  OUT_DIR [--version 2] [--trajectories 60] [--seeds 5]   # tasks.jsonl + design.json
+    python3 ospool/morris.py make  OUT_DIR [--version 2] [--trajectories 60] [--seeds 5]   # tasks.jsonl.gz + design.json
     python3 ospool/morris.py study RESULTS_DIR DESIGN_JSON                                  # elementary effects per factor
 
 Morris's method walks random one-factor-at-a-time trajectories through the
@@ -22,6 +22,7 @@ log ratios between algorithms, whose effects say which factors swing a contest.
 import argparse
 import collections
 import glob
+import gzip
 import json
 import math
 import os
@@ -93,14 +94,13 @@ def make(outDir, version, trajectories, seedsPer, rngSeed=1):
             for s in range(seedsPer):
                 seed = p["traj"] * 100 + s
                 key = json.dumps([alg, seed, world, settings], sort_keys=True)
-                unique.setdefault(key, {"key": key, "alg": alg, "seed": seed, "world": world, "settings": settings})
-                p["keys"][alg].append(key)
+                if key not in unique:
+                    unique[key] = {"id": len(unique), "alg": alg, "seed": seed, "world": world, "settings": settings}
+                p["keys"][alg].append(unique[key]["id"])  # points refer to their runs by task id
     tasks = list(unique.values())
-    for i, task in enumerate(tasks):
-        task["id"] = i
     rng.shuffle(tasks)  # so every job gets a fair mix of cheap and expensive runs
     os.makedirs(outDir, exist_ok=True)
-    with open(os.path.join(outDir, "tasks.jsonl"), "w") as f:
+    with gzip.open(os.path.join(outDir, "tasks.jsonl.gz"), "wt") as f:
         for task in tasks:
             f.write(json.dumps(task) + "\n")
     json.dump({"version": version, "factors": factors, "algs": list(cfg["algs"]), "ratios": cfg["ratios"], "points": points,
@@ -121,8 +121,8 @@ def study(resultsDir, designPath):
             if "width" not in r or r.get("problems"):
                 bad += 1
                 continue
-            if "key" in r:
-                byKey[r["key"]] = r["ticks"]
+            if "keys" in design["points"][0]:
+                byKey[r["id"]] = r["ticks"]
             else:
                 byPoint[(r["point"], r["alg"])].append(r["ticks"])
     print(f"runs read: {len(byKey) + sum(len(v) for v in byPoint.values())}, failed or with problems: {bad}")

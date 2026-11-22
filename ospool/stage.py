@@ -81,7 +81,8 @@ if __name__ == "__main__":
     for m in MODULES:
         shutil.copy(os.path.join(REPO, m), folder)
     shutil.copy(os.path.join(HERE, "runner.py"), folder)
-    shutil.copy(args.tasks, os.path.join(folder, "tasks.jsonl"))
+    tasksName = "tasks.jsonl.gz" if args.tasks.endswith(".gz") else "tasks.jsonl"
+    shutil.copy(args.tasks, os.path.join(folder, tasksName))
     open(os.path.join(folder, "env.def"), "w").write(ENV_DEF)
     open(os.path.join(folder, "run.sh"), "w").write(RUN_SH)
     os.chmod(os.path.join(folder, "run.sh"), 0o755)
@@ -90,7 +91,7 @@ if __name__ == "__main__":
             for i in range(count):
                 f.write(f"{'s' if sub == 'smoke.sub' else 'j'}{i:04d}, {i}\n")
         open(os.path.join(folder, sub), "w").write(JOB_SUB.format(jobs=args.jobs, budget=args.budget, image=args.image,
-                                                                  modules=", ".join(MODULES), params=params))
+                                                                  modules=", ".join(MODULES), params=params).replace("tasks.jsonl", tasksName))
     print(f"staged {folder}")
     subprocess.run(f"grep -n '@@' {folder}/* ; bash -n {folder}/run.sh && python3 -m py_compile {folder}/*.py && echo checks ok; "
                    f"rm -rf {folder}/__pycache__", shell=True)
