@@ -61,7 +61,8 @@ error  = logs/job_$(Cluster)_$(Process).err
 request_cpus   = 1
 request_memory = 1GB
 request_disk   = 1GB
-requirements = (GLIDEIN_ResourceName =!= "MTState-Tempest-CE1")  # runFindings/README.md lesson 1
+# Exclude Montana's Tempest site: runFindings/README.md lesson 1. (No comment after a value: HTCondor parses it as part of the value.)
+requirements = (GLIDEIN_ResourceName =!= "MTState-Tempest-CE1")
 
 queue tag, index from {params}
 """
