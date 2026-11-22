@@ -54,3 +54,22 @@ def split_into_columns(width, numDrones):
     """
     bounds = [round(i * width / numDrones) for i in range(numDrones + 1)]
     return [list(range(bounds[i], bounds[i + 1])) for i in range(numDrones)]
+
+
+class MineSet(set):
+    """The shared set of known mine cells, with `version` bumped whenever its contents change (an add of a new cell or a
+    removal), so planners re-plan when the set changes, not only when its size does. Only add() and discard() bump it."""
+
+    def __init__(self, cells=()):
+        super().__init__(cells)
+        self.version = len(self)
+
+    def add(self, cell):
+        if cell not in self:
+            super().add(cell)
+            self.version += 1
+
+    def discard(self, cell):
+        if cell in self:
+            super().discard(cell)
+            self.version += 1

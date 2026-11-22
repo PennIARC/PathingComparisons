@@ -182,7 +182,7 @@ class CutHunt(Inflate):
     def plan(self, tick=0):
         if self.done:
             return
-        if len(self.mines) != self.mineCount:
+        if self.mine_version() != self.mineCount:
             self.decide()
         else:
             passes = self.passesNeeded if self.certifying else self.explore_passes()

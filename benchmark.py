@@ -56,7 +56,7 @@ def check_path(sim, result):
         problems.append("path is not a walk of single steps")
     mines = np.array([[cell.isMine for cell in row] for row in sim.world.cells])
     actual = clearance.path_width(path, mines, eight)
-    if actual < k and sim.sensing["hitRate"] >= 1:
+    if actual < k and sim.sensing["hitRate"] >= 1 and not (sim.detector and sim.detector.misses_possible()):
         problems.append(f"path claims clearance {k} but has {actual}")
     return problems, actual
 
@@ -100,6 +100,7 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
     return {
         **sim.diagnostics(),
         "trueWidth": trueWidth,  # the declared path's real clearance; below "width" if a missed mine is in its band
+        "falseMines": sum(not sim.world.cells[y][x].isMine for x, y in sim.knownMines),  # declared mines that aren't real
         "seed": seed,
         "ticks": sim.tick,
         "width": result["width"],
@@ -123,10 +124,11 @@ def summary(results):
     clean = sum(not r["problems"] for r in results)
     overclaimed = sum(r.get("trueWidth", r["width"]) < r["width"] for r in done)
     overMine = sum(r["width"] > 0 and r.get("trueWidth", 1) == 0 for r in done)
+    falseMines = sum(r.get("falseMines", 0) for r in done) / len(done)
     optimal = [r for r in bestWidth if abs(r["length"] - r["bestLength"]) < 1e-6]
     return (f"{clean}/{len(results)} clean | ticks avg {statistics.mean(ticks):6.0f} p90 {p90:5} | "
             f"best width {len(bestWidth)}/{len(done)} | fully optimal {len(optimal)}/{len(done)} | "
-            f"extra length {statistics.mean(extra) if extra else 0:5.1%} | overclaimed {overclaimed} | over a mine {overMine} | "
+            f"extra length {statistics.mean(extra) if extra else 0:5.1%} | overclaimed {overclaimed} | over a mine {overMine} | false mines {falseMines:.1f} | "
             f"{statistics.mean(r['seconds'] for r in done):.1f} s/run")
 
 

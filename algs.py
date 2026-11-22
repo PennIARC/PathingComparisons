@@ -47,6 +47,7 @@ class BasePlanner:
         self.scanSlow = 1      # ticks per cell while scanning; above 1, travel between scan legs is blind; set by the sim
         self.eightWay = False  # 8-way moves and Chebyshev clearance; set by the sim
         self.sight = 1         # footprint radius of every drone; set by the sim
+        self.belief = False    # detection belief on (Sim.detect): looks are clean-pass equivalents and can drop; set by the sim
         self.replans = 0       # times the planner re-picked its target, for diagnostics
         self.done = False
         self.result = None
@@ -72,6 +73,10 @@ class BasePlanner:
         for x, y in self.mines:
             mask[y, x] = True
         return mask
+
+    def mine_version(self):
+        """Changes whenever the known mine set does (a mine found or retracted); its size for a plain set."""
+        return getattr(self.mines, "version", len(self.mines))
 
     def looks_mask(self):
         return np.array([[cell.looks for cell in row] for row in self.grid.cells])
@@ -344,7 +349,7 @@ class Inflate(BasePlanner):
         self.claims = {}      # need cell -> index of the drone whose leg will see it
         self.legs = {}        # drone index -> cells still to fly to (trip corner, leg start, leg end)
         self.legStart = {}    # drone index -> where its leg's scanning starts
-        self.mineCount = 0    # mines known at the last decide(); more means replan
+        self.mineCount = 0    # mine set version at the last decide(); a change means replan
         self.zoneOf = {}      # "zones": need cell -> zone
         self.droneZone = {}   # "zones": drone index -> zone
         self.droneBlock = {}  # "blocks": drone index -> block it is sweeping
@@ -366,7 +371,7 @@ class Inflate(BasePlanner):
 
     def decide(self):
         """Re-picks the level to explore and its path, or declares the answer."""
-        self.mineCount = len(self.mines)
+        self.mineCount = self.mine_version()
         self.replans += 1
         optimistic = self.optimistic_dist()
         eight = self.eightWay
@@ -423,7 +428,7 @@ class Inflate(BasePlanner):
     def plan(self, tick=0):
         if self.done:
             return
-        if len(self.mines) != self.mineCount:
+        if self.mine_version() != self.mineCount:
             self.decide()
         else:
             passes = self.passesNeeded if self.certifying else self.explore_passes()
@@ -802,7 +807,7 @@ class Boustrophedon(Sweeps, BasePlanner):
     def plan(self, tick=0):
         if self.done or self.check_proven():
             return
-        self.fly_sweeps(again=self.passesNeeded > 1)
+        self.fly_sweeps(again=self.passesNeeded > 1 or self.belief)  # with a belief, a cell can lose its certification
 
 
 class SweepBand(Sweeps, Inflate):

@@ -5,8 +5,9 @@ import random
 import numpy as np
 
 from Drones import NUM_DRONES, spawn_drones
-from Grid import GRID_HEIGHT, GRID_WIDTH, Grid
+from Grid import GRID_HEIGHT, GRID_WIDTH, Grid, MineSet
 import clearance
+import detection
 from algs import ALGS
 
 MINE_RATE = 0.0225   # fraction of the real map's cells that are mines (135 on the 40 x 150 field, as in GridTesting)
@@ -45,6 +46,7 @@ class Simulation:
         self.comms = dict(comms or {})          # limited, unreliable links between drones and the planner; drift
         self.spawn = spawn  # Drones.SPAWNS: where the drones start on the bottom row
         self.sensing = {**SENSING, **(sensing or {})}  # see SENSING
+        detection.apply_altitude(self.sensing, self.detect)  # detect["altitude"] overrides sight and hitRate
         self.mapKind = mapKind  # one of MAP_KINDS
         self.mapParams = {**MAP_PARAMS, **(mapParams or {})}
         self.alg = alg  # key into algs.ALGS
@@ -67,9 +69,10 @@ class Simulation:
         """Back to tick 0 on the same mine layout."""
         self.world = Grid(*self.size)    # the real map, including mines the drones have not found yet
         self.liveMap = Grid(*self.size)  # what the drones know so far, plus which drone each cell is assigned to
-        self.knownMines = set()  # (x, y) mine cells seen so far, shared by every drone
+        self.knownMines = MineSet()  # (x, y) mine cells seen so far, shared by every drone; .version bumps on any change
         self.cellPasses = {}         # (cell, cell) -> times any drone has flown between them, shared by every drone
         self.drones = spawn_drones(self.world, self.knownMines, self.cellPasses, self.numDrones, self.spawn, self.sensing["sight"])
+        self.detector = detection.Detector(self.detect, self.sensing, self.seed, *self.size, clearance.start_cell(*self.size)) if self.detect else None
         self.planner = self._new_planner()
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
@@ -83,6 +86,7 @@ class Simulation:
     def _new_planner(self):
         planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
+        planner.belief = bool(self.detector and self.detector.belief)  # looks = belief in clean-pass equivalents
         planner.passesNeeded, planner.scanSlow, planner.eightWay, planner.sight = (
             self.sensing[k] for k in ("passesNeeded", "scanSlow", "eightWay", "sight"))
         for name, value in self.algSettings.items():
@@ -246,6 +250,10 @@ class Simulation:
                 self.liveMap.touch()
 
     def sense(self):
+        if self.detector:
+            for drone in self.drones:
+                self.detector.sense(drone, self.world, self.liveMap)
+            return
         for drone in self.drones:
             drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"])
 
@@ -302,7 +310,8 @@ class Simulation:
         """Undoes the last tick. Needs keepHistory=True. Returns False if there is nothing to undo."""
         if not self.history:
             return False
-        cells, self.knownMines, self.cellPasses, self.drones, plannerState = self.history.pop()
+        cells, knownMines, self.cellPasses, self.drones, plannerState = self.history.pop()
+        self.knownMines = MineSet(knownMines)  # (the belief, if on, is not rolled back)
         for row, savedRow in zip(self.liveMap.cells, cells):
             for cell, (allocation, searched, isMine, visitedBy, looks) in zip(row, savedRow):
                 cell.droneAllocationIndex, cell.searched, cell.isMine, cell.visitedBy, cell.looks = allocation, searched, isMine, list(visitedBy), looks
