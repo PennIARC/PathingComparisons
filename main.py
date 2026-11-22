@@ -48,10 +48,14 @@ SENSING_OPTIONS = {  # SENSING setting -> (title, tabs, what it does)
     "eightWay": ("moves", (False, True), "4-way moves with diamond clearance, or 8-way with square clearance (diagonals cost 1.41)."),
 }
 CLEARANCE_CAPS = (1, 20)     # range of the clearance cap's - / + buttons (20 is the most a 40-wide field allows)
+ALG_TABS = {"inflate": "infl", "bous": "bous", "sweepband": "swpb", "prunesweep": "prun", "prunesweep-focus": "prnF", "cuthunt": "cut"}
 ALG_HELP = {  # what each algorithm does, shown under the algorithm picker
     "inflate": "Tries ever wider paths and scans only the strip around the one it is testing.",
     "bous": "Sweeps the whole field in 3-cell lanes and stops as soon as the widest path is proven.",
     "sweepband": "One full sweep, then Inflate flies only the best path's band until it has every pass it needs.",
+    "prunesweep": "Lawnmower lanes that skip every cell too far from the start's reachable area to change the answer.",
+    "prunesweep-focus": "Prunesweep that flies the best path's band first, then gives the rest one pass.",
+    "cuthunt": "Inflate that also hunts the cheapest wall-to-wall chain of mines that would cap the width.",
 }
 HOLD_DELAY = 0.2           # seconds an arrow key or the Step / Back button must be held before it starts repeating
 TRAIL_SUPERSAMPLE = 2      # trails and drones are drawn this many times larger, then shrunk, to smooth their edges
@@ -483,7 +487,7 @@ def main():
             *[w for name in SENSING_OPTIONS for w in sensing_setting(name)],
         ], open=False),
         panel.Section("Algorithm", [
-            *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(switch_alg)),
+            *described(panel.Choice(lambda: f"alg: {sim.alg}", list(ALGS), lambda: sim.alg, stopped(switch_alg), ALG_TABS.get),
                        "Which search flies the drones. Switching loads its best benchmarked settings.", lambda: ALG_HELP[sim.alg]),
             *described(panel.Choice(lambda: f"turn penalty {sim.turnPenalty}", list(TURN_PENALTIES), lambda: sim.turnPenalty,
                                     stopped(sim.set_turn_penalty), str),

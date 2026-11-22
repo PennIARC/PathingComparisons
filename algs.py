@@ -96,7 +96,13 @@ class BasePlanner:
         return self.grid.cells[cell[1]][cell[0]].searched
 
     def check_proven(self):
-        """Declares the answer if the optimistic and pessimistic widths meet. Returns True if it did."""
+        """Declares the answer if the optimistic and pessimistic widths meet. Returns True if it did.
+
+        Skipped (False) when the live map hasn't changed since the last check, since the answer can't have either.
+        """
+        if self.grid.version == getattr(self, "checkedAt", None):
+            return False
+        self.checkedAt = self.grid.version
         upper = self.capped(clearance.max_width(self.optimistic_dist(), self.start, self.eightWay))
         pessimistic = self.pessimistic_dist()
         if upper == 0 or clearance.connects(pessimistic, upper, self.start, self.eightWay):
@@ -825,3 +831,16 @@ class SweepBand(Sweeps, Inflate):
 
 
 ALGS = {"inflate": Inflate, "bous": Boustrophedon, "sweepband": SweepBand}
+
+
+# Planners in their own modules, imported last because they build on the classes above.
+from prunesweep import PruneSweep  # noqa: E402
+from cuthunt import CutHunt  # noqa: E402
+
+
+class PruneSweepFocus(PruneSweep):
+    """PruneSweep that flies the best path's band first (its FOCUS="path"): the better variant when cells need several passes."""
+    FOCUS = "path"
+
+
+ALGS.update({"prunesweep": PruneSweep, "prunesweep-focus": PruneSweepFocus, "cuthunt": CutHunt})

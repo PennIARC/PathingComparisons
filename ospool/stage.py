@@ -14,7 +14,7 @@ import subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 OSPOOL = os.path.normpath(os.path.join(REPO, "..", "..", "OSPoolTesting"))
-MODULES = ["algs.py", "Sim.py", "Drones.py", "Grid.py", "clearance.py", "benchmark.py", "palette.py"]
+MODULES = ["algs.py", "Sim.py", "Drones.py", "Grid.py", "clearance.py", "benchmark.py", "palette.py", "prunesweep.py", "cuthunt.py"]
 PACKAGES = "numpy==2.5.5 scipy==1.18.1"  # the versions in the project's .venv
 
 ENV_DEF = f"""Bootstrap: docker
