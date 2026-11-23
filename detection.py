@@ -127,6 +127,11 @@ class Detector:
             x, y = tx + ox, ty + oy
             if offset and not world.in_bounds(x, y):
                 continue
+            # a drifted reading recorded on a known obstacle cell must not clear it: in belief mode it would lower the
+            # cell's log-odds and drop it from the mines, so the person's path could cross a tree trunk or clutter.
+            # (Without drift the recorded cell is the true one, which `hidden` already skips: no change there.)
+            if offset and (x, y) in liveMap.noFly:
+                continue
             last = drone.lastRead.get((x, y))
             if last and (last[0] == drone.passId or last[1] == drone.moves):
                 continue
