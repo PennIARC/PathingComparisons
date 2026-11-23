@@ -254,3 +254,26 @@ groups 18138 ticks (perfect sensing), bous with comms + detect 11271.
   - OU drift (always on) with belief steer: no fix misses 7-54 mines per 6 runs. Margin 1 helps at 0.5 (0-4 missed). At 1-2, margin 1 still misses and margin 2 walls off the field (no path in 33-100% of runs). With an always-on error of 1+ cell and a 3x3 footprint, no recording-side fix works: localisation has to improve.
   - Belief steer vs true steer (rtk 1.0) is close; belief steer is slightly worse.
 - Stress test: 420 runs (the 4 standard combos plus 3 belief-steer, rtk and candidates combos, all 6 planners), 0 hangs. The one problem was "declared no path, but one exists" under a margin: margins can wall off a path that exists, which is expected and the same as with margin 2 before.
+
+## Every real-world factor at once, queued legs, 100 seeds (btb-suite4-v1, 2026-11-22)
+68,000 runs on 40 x 150, 4 drones, BEST_SETTINGS (ospool/suite4.py; output in results/ospool/analysis/suite4-v1.txt).
+67,753 came back (211 skipped by the job budget, 4 jobs still open at the pull).
+- **Close contests, 100 seeds (part S/ST, suite2's 54 worlds):** confirms btb-suite2-v1 at twice the depth.
+  - No turn cost: Inflate wins 38 of 54 worlds, mean 1.13x the per-world best (worst 2.44x); prunesweep 1.40x, 14 wins.
+  - Turn penalty 3: prunesweep wins 25, mean 1.22x (worst 2.19x); Inflate 1.43x (worst 3.40x); bous 10 wins.
+  - So the recommendation stands: prunesweep by default, Inflate only when turns are free.
+- **Queued legs (part Q, 20 seeds):** FALLBACK (spare legs over a drone's own share) is the lever, not QUEUE.
+  - Inflate, cheap sensor (score at 1200, comms none / p3 / p5 / p10 / p20):
+    - Q1F0 (old default): 181 / 111 / 56 / 10 / 0.
+    - Q1F12: 184 / 166 / 151 / 145 / 96.
+    - Q8F12: 161 / 159 / 151 / 141 / 112.
+    - FALLBACK costs nothing with perfect comms; a long queue does (QUEUE 8: 161).
+  - Inflate, 2-pass sensor: Q1F12 is 142 / 133 / 125 / 111 / 55 against Q1F0's 158 / 27 / 0 / 0 / 0 (about 10% cost with perfect comms).
+  - Cuthunt barely responds to either setting (it was already robust: 73 at p20 with Q1F0).
+  - Candidate default: Inflate QUEUE 1, FALLBACK 12 whenever comms are limited (and with the cheap sensor, always).
+- **Morris (part M) is NOT usable yet:** 3,501 of 16,800 runs had problems, 3,479 of them with drift on.
+  - 595 "path crosses a walk-blocking obstacle": drift + no comms limits + trees and clutter.
+  - ~990 no answer by the 20,000-tick cap: obstacles both, drone death, and drift.
+  - 1,917 "declared no path, but one exists": drift mislocating mines or the margin walling off the field (an outcome, not a bug).
+  - Being fixed (drift-fix branch); part M will be re-run.
+  - Tentative pattern that the bugs shouldn't change: the weak footprint edge (detect hitEdge 0.6) is the biggest score factor for every method. Comms is Inflate's biggest, and queued Inflate is nearly insensitive to comms (mu* 2.7 vs 10.9).

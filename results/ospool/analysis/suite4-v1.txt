@@ -1,0 +1,189 @@
+runs read: 67753, usable: 67753, with problems: 3519
+
+== M: bous: IARC score@1200 effects by factor (mu* / mu)
+  edge       mu*    12.0  mu    +1.5  n 40
+  sensor     mu*     7.8  mu    -0.6  n 40
+  sight      mu*     5.4  mu    +2.0  n 40
+  comms      mu*     5.4  mu    -3.0  n 40
+  map        mu*     4.2  mu    +1.0  n 40
+  wind       mu*     3.2  mu    -1.8  n 40
+  death      mu*     3.0  mu    -2.2  n 40
+  turn       mu*     2.6  mu    +1.6  n 40
+  drift      mu*     2.6  mu    +0.1  n 40
+  pause      mu*     2.5  mu    +1.7  n 40
+  fp         mu*     2.2  mu    -0.4  n 40
+  hard       mu*     2.0  mu    +0.9  n 40
+  obstacles  mu*     0.8  mu    -0.2  n 40
+
+== M: inflate: IARC score@1200 effects by factor (mu* / mu)
+  comms      mu*    10.9  mu    -5.4  n 40
+  edge       mu*     9.4  mu    +0.5  n 40
+  map        mu*     7.1  mu    +2.4  n 40
+  sight      mu*     6.9  mu    +1.7  n 40
+  turn       mu*     5.9  mu    +4.1  n 40
+  sensor     mu*     5.3  mu    +1.0  n 40
+  hard       mu*     4.2  mu    +0.2  n 40
+  drift      mu*     4.1  mu    -1.3  n 40
+  wind       mu*     3.7  mu    +0.4  n 40
+  obstacles  mu*     3.6  mu    -3.4  n 40
+  fp         mu*     3.3  mu    -0.8  n 40
+  death      mu*     3.3  mu    -1.9  n 40
+  pause      mu*     2.2  mu    +0.4  n 40
+
+== M: cuthunt: IARC score@1200 effects by factor (mu* / mu)
+  edge       mu*    12.9  mu    +1.8  n 40
+  sensor     mu*     8.9  mu    +1.9  n 40
+  map        mu*     8.3  mu    +2.2  n 40
+  comms      mu*     7.3  mu    -1.2  n 40
+  wind       mu*     6.8  mu    -3.3  n 40
+  drift      mu*     5.5  mu    -4.0  n 40
+  sight      mu*     4.7  mu    +2.3  n 40
+  fp         mu*     4.4  mu    -0.8  n 40
+  turn       mu*     4.3  mu    +1.2  n 40
+  hard       mu*     3.3  mu    +0.2  n 40
+  obstacles  mu*     3.1  mu    +0.1  n 40
+  pause      mu*     3.0  mu    +0.9  n 40
+  death      mu*     2.9  mu    +1.0  n 40
+
+== M: prunesweep: IARC score@1200 effects by factor (mu* / mu)
+  edge       mu*    19.8  mu    +2.8  n 40
+  sensor     mu*     9.3  mu    +2.2  n 40
+  map        mu*     7.5  mu    +0.0  n 40
+  sight      mu*     6.8  mu    +1.0  n 40
+  comms      mu*     6.1  mu    -2.0  n 40
+  drift      mu*     6.0  mu    -1.6  n 40
+  hard       mu*     5.8  mu    +1.6  n 40
+  wind       mu*     5.3  mu    -2.8  n 40
+  death      mu*     4.6  mu    -1.1  n 40
+  fp         mu*     4.2  mu    -1.7  n 40
+  turn       mu*     3.3  mu    +0.5  n 40
+  pause      mu*     2.4  mu    +2.0  n 40
+  obstacles  mu*     1.4  mu    -0.0  n 40
+
+== M: inflate-q: IARC score@1200 effects by factor (mu* / mu)
+  edge       mu*    16.0  mu    -0.1  n 40
+  sensor     mu*     9.3  mu    +0.7  n 40
+  sight      mu*     8.3  mu    +3.5  n 40
+  turn       mu*     7.9  mu    +1.8  n 40
+  drift      mu*     7.5  mu    +0.7  n 40
+  map        mu*     6.8  mu    -0.7  n 40
+  death      mu*     6.0  mu    +0.2  n 40
+  fp         mu*     5.5  mu    -4.0  n 40
+  wind       mu*     4.3  mu    -2.7  n 40
+  hard       mu*     3.7  mu    -0.1  n 40
+  obstacles  mu*     2.8  mu    +0.5  n 40
+  comms      mu*     2.7  mu    +1.0  n 40
+  pause      mu*     2.7  mu    +0.6  n 40
+
+== M: cuthunt-q: IARC score@1200 effects by factor (mu* / mu)
+  edge       mu*    16.2  mu    -1.2  n 40
+  sensor     mu*     7.6  mu    +2.3  n 40
+  wind       mu*     5.9  mu    -1.9  n 40
+  fp         mu*     5.9  mu    -2.4  n 40
+  map        mu*     5.8  mu    -0.0  n 40
+  comms      mu*     5.5  mu    -0.4  n 40
+  drift      mu*     5.3  mu    -0.7  n 40
+  sight      mu*     4.7  mu    +0.1  n 40
+  hard       mu*     4.1  mu    +1.4  n 40
+  pause      mu*     3.7  mu    +1.9  n 40
+  turn       mu*     3.6  mu    +1.7  n 40
+  death      mu*     3.5  mu    -0.7  n 40
+  obstacles  mu*     2.2  mu    +1.1  n 40
+
+== Q: mean IARC score@1200 by QUEUE x FALLBACK (rows) and comms level (columns)
+  inflate / cheap:   none     p3     p5    p10    p20
+    Q1F0           181    111     56     10      0
+    Q1F4           184    169    150    118     34
+    Q1F8           184    166    150    137     86
+    Q1F12          184    166    151    145     96
+    Q2F0           173    134    106     52      5
+    Q2F4           178    163    149    129     47
+    Q2F8           178    171    153    140     87
+    Q2F12          178    171    151    144    105
+    Q4F0           167    142    128     98     20
+    Q4F4           171    161    151    134     69
+    Q4F8           172    165    152    140     96
+    Q4F12          171    166    150    143    109
+    Q6F0           169    153    142    114     39
+    Q6F4           170    160    149    135     79
+    Q6F8           170    164    156    137    101
+    Q6F12          170    165    153    145    107
+    Q8F0           159    152    140    119     53
+    Q8F4           161    159    146    135     95
+    Q8F8           161    160    154    139    103
+    Q8F12          161    159    151    141    112
+  inflate / 2pass:   none     p3     p5    p10    p20
+    Q1F0           158     27      0      0      0
+    Q1F4           148    134    110     75      1
+    Q1F8           145    133    122    105     26
+    Q1F12          142    133    125    111     55
+    Q2F0           149     98     31      0      0
+    Q2F4           144    124    108     74      4
+    Q2F8           136    128    123    101     28
+    Q2F12          141    132    124    112     44
+    Q4F0           139    116     99     22      0
+    Q4F4           139    129    115     97     10
+    Q4F8           134    128    117    105     43
+    Q4F12          131    133    118    112     55
+    Q6F0           139    123    107     68      2
+    Q6F4           136    127    115    102     25
+    Q6F8           127    125    117    106     40
+    Q6F12          125    129    120    111     66
+    Q8F0           137    125    113     93      9
+    Q8F4           133    123    116    104     40
+    Q8F8           122    125    119    112     50
+    Q8F12          126    126    116    110     71
+  cuthunt / cheap:   none     p3     p5    p10    p20
+    Q1F0           134    122    109     99     73
+    Q1F4           138    127    117    110     80
+    Q1F8           138    128    116    107     79
+    Q1F12          138    128    116    107     80
+    Q2F0           133    125    114     99     78
+    Q2F4           142    130    121    104     86
+    Q2F8           142    129    121    104     84
+    Q2F12          142    128    121    104     85
+    Q4F0           129    121    111     99     76
+    Q4F4           128    123    113     98     78
+    Q4F8           129    123    117     99     79
+    Q4F12          129    123    117     99     79
+    Q6F0           126    119    108     98     83
+    Q6F4           127    117    108    103     83
+    Q6F8           127    117    108    103     82
+    Q6F12          127    117    108    103     82
+    Q8F0           127    119    108     97     73
+    Q8F4           135    117    112    103     81
+    Q8F8           135    117    112    103     81
+    Q8F12          137    117    112    103     81
+  cuthunt / 2pass:   none     p3     p5    p10    p20
+    Q1F0           106     91     78     66     44
+    Q1F4            94     92     86     71     61
+    Q1F8            89     85     76     70     62
+    Q1F12           88     83     75     69     60
+    Q2F0           101     91     85     73     50
+    Q2F4            96     89     77     74     57
+    Q2F8            87     86     77     70     56
+    Q2F12           86     86     76     69     56
+    Q4F0            96     88     78     74     48
+    Q4F4            86     93     83     71     59
+    Q4F8            84     90     81     70     56
+    Q4F12           84     90     81     70     54
+    Q6F0            93     81     76     73     56
+    Q6F4            86     81     75     68     55
+    Q6F8            86     80     73     67     57
+    Q6F12           86     78     73     67     56
+    Q8F0            85     79     78     72     51
+    Q8F4            86     81     72     69     59
+    Q8F8            85     81     73     69     58
+    Q8F12           85     81     74     70     58
+
+== S: mean / worst ratio to the per-map best, worlds won
+  bous         2.152 / 5.48  wins 1
+  inflate      1.130 / 2.44  wins 38
+  cuthunt      1.619 / 2.41  wins 1
+  prunesweep   1.398 / 2.60  wins 14
+
+== ST: mean / worst ratio to the per-map best, worlds won
+  bous         1.622 / 4.05  wins 10
+  inflate      1.429 / 3.40  wins 16
+  cuthunt      1.736 / 3.49  wins 3
+  prunesweep   1.224 / 2.19  wins 25
