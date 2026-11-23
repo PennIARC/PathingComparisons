@@ -118,14 +118,14 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
     stepTimes = []
     minSep = sim.minSep
     while sim.tick < TICK_LIMIT:
-        before = {d.index: d.position for d in sim.drones}  # live drones only: a dead one has landed
+        before = {d.index: sim.true_pos(d) for d in sim.drones}  # live drones only (a dead one has landed); true cells
         t0 = time.perf_counter()
         if not sim.step():
             break
         stepTimes.append(time.perf_counter() - t0)
         if sim.tick in DEADLINES and not sim.finished():
             deadline[sim.tick] = anytime_answer(sim)
-        after = {d.index: d.position for d in sim.drones}
+        after = {d.index: sim.true_pos(d) for d in sim.drones}
         if sim.world.noFly and any(p in sim.world.noFly for p in after.values()):
             problems.append(f"tick {sim.tick}: a drone entered a flight-blocking obstacle")
         if len(set(after.values())) != len(after):

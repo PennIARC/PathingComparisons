@@ -241,3 +241,16 @@ Defaults (no feature groups) bit-identical: regress.py 48/48, plus all 6 algorit
 Stress test (6 algorithms x perfect/artifact x 5 seeds, height 75, BEST_SETTINGS) on all four groups at once, comms + death
 at tick 200, obstacles + detect, comms + detect: 240/240 finished with 0 rule problems. Slowest: sweepband with all four
 groups 18138 ticks (perfect sensing), bous with comms + detect 11271.
+
+## Drift model v2 and mine candidates (2026-11-22)
+
+- New `comms` keys (all off by default; the 48-row regression is identical):
+  - `driftSteer` "belief": drones steer by their believed cell. `drone.truePos` moves at most one step per tick, and that step is refused off the field, into an obstacle, onto or through another drone's true cell, or when it breaks minSep there. The planner and Pilot see only `position` = truePos + error, clamped to the field. When the error jumps, the route is patched with steps back to its next waypoint. Benchmark rule checks use `sim.true_pos`.
+  - `driftMode` "rtk": faulty RTK. The error is 0 except during spells: a spell starts with chance `rtkRate` 0.005 per tick, lasts a geometric number of ticks with mean `rtkLen` 40, and holds one non-zero offset round(N(0, drift)) per axis (a drone is off ~17% of the time). `rtkKnown` False: the drone believes its sd is 0 even in a spell.
+  - `candidates`: every detection is kept as a candidate mine cell and grouped within `candRadius` (default max(1, ceil(2 drift))). An unconfirmed candidate is dropped only after clean readings worth `candClean` 2.0, each weighted 1/(1+4 s^2) by the reader's believed sd s, AND only if another candidate in its group has been confirmed by a repeat detection (another drone, or 20+ ticks later). Its speed is the same as no fix. This replaces the earlier spread/map-matching belief, which locked onto the first record of a mine.
+- Test (40 x 150, 4 drones, BEST_SETTINGS, 6 seeds, prunesweep + inflate, cheap sensor and 2 passes at 0.9). Full table: scratchpad drift_grid.jsonl via drift_sum2.py.
+  - Candidates are within noise of no fix in every cell. A drifted pass records the mine at the wrong cell AND records the true cell clean. With a single pass, or two passes that don't both detect, nothing ever confirms a candidate. So the fix never drops anything, and it never blocks the true cell either.
+  - Faulty RTK (rtk, belief steer, drift 0.5-2): margin 1 gives 0-1 missed mines in 6 runs (one cell had 4, all in a single run) at score ~70-108, against no fix's 2-5 missed and score ~90-140. Margin 2 costs too much width (score ~20-40, some runs with no path).
+  - OU drift (always on) with belief steer: no fix misses 7-54 mines per 6 runs. Margin 1 helps at 0.5 (0-4 missed). At 1-2, margin 1 still misses and margin 2 walls off the field (no path in 33-100% of runs). With an always-on error of 1+ cell and a 3x3 footprint, no recording-side fix works: localisation has to improve.
+  - Belief steer vs true steer (rtk 1.0) is close; belief steer is slightly worse.
+- Stress test: 420 runs (the 4 standard combos plus 3 belief-steer, rtk and candidates combos, all 6 planners), 0 hangs. The one problem was "declared no path, but one exists" under a margin: margins can wall off a path that exists, which is expected and the same as with margin 2 before.
