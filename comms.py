@@ -187,6 +187,8 @@ class Link:
         self.down = []  # (arrival tick, drone index, order id, waypoints)
         self.sent = {d.index: (0, None, 0) for d in sim.drones}  # drone index -> (order id, waypoints, jobs) last computed
         self.reports = self.lost = 0
+        self.seq = 0         # stamps state readings in the order they changed the live map (see stamp())
+        self.cellStamp = {}  # cell -> stamp of the newest state reading the planner has applied to it
 
     # ---------------- Uplink: readings and positions
 
@@ -205,14 +207,33 @@ class Link:
                     self.plannerMines.add((x, y))
                     grid.set_cell(x, y, searched=True, isMine=True)
 
+    def stamp(self):
+        """After the drones' readings this tick: stamps each new state reading (x, y, isMine, looks) with a running
+        number, in the order the readings changed the live map. Reports from different drones arrive out of order
+        (a lost report's readings come with a later one), and a state reading replaces the planner's state of the
+        cell: applied late it would undo a newer one, e.g. clear a mine another drone has since found, which nobody
+        then reads again (a known mine is never re-read), so the planner waits for that cell forever."""
+        for d in self.sim.drones:
+            box = d.outbox
+            k = len(box)
+            while k and len(box[k - 1]) == 4:
+                k -= 1
+            for j in range(k, len(box)):
+                self.seq += 1
+                box[j] = box[j] + (self.seq,)
+
     def _apply(self, i, readings, position):
         grid = self.plannerMap
         for reading in readings:
             x, y, isMine = reading[:3]
             cell = grid.cells[y][x]
-            if len(reading) == 4:  # a detection-model reading carries the cell's new state, which can move either way
+            if len(reading) >= 4:  # a detection-model reading carries the cell's new state, which can move either way
                 if (x, y) in getattr(grid, "noFly", ()):
                     continue
+                if len(reading) == 5:  # stamped (see stamp()): skip a state older than the one already applied
+                    if reading[4] < self.cellStamp.get((x, y), 0):
+                        continue
+                    self.cellStamp[(x, y)] = reading[4]
                 if isMine:
                     self.plannerMines.add((x, y))
                 else:
