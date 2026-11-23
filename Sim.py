@@ -10,6 +10,7 @@ import clearance
 import comms as commsmod
 import detection
 import driftbelief
+from algs import cheb
 from algs import ALGS
 
 MINE_RATE = 0.0225   # fraction of the real map's cells that are mines (135 on the 40 x 150 field, as in GridTesting)
@@ -107,7 +108,12 @@ class Simulation:
         # comms.py: the planner's own view and the message queues (None: the planner reads the live map directly)
         self.link = commsmod.Link(self) if commsmod.linked(self.comms) else None
         self.drift = commsmod.Drift(self) if commsmod.drifting(self.comms) else None
-        self.spread = driftbelief.SpreadBelief(self) if driftbelief.spreading(self.comms) else None  # drift-aware belief
+        # driftSteer "belief": drones steer by their believed cell; drone.truePos is where they really are (comms.py)
+        self.beliefSteer = bool(self.drift) and commsmod.settings(self.comms)["driftSteer"] == "belief"
+        if self.beliefSteer:
+            for drone in self.fleet:
+                drone.truePos = drone.position  # calibrated at launch: no error yet
+        self.candidates = driftbelief.Candidates(self) if driftbelief.enabled(self.comms) else None  # drift fix
         self.planner = self._new_planner()
         self.tick = 0
         self.history = []  # one snapshot per tick taken so far, so step_back() can undo them
@@ -128,7 +134,7 @@ class Simulation:
         else:
             planner = ALGS[self.alg](self.liveMap, self.drones, self.knownMines)
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
-        planner.belief = bool(self.detector and self.detector.belief) or bool(self.spread)  # looks = belief in clean-pass equivalents
+        planner.belief = bool(self.detector and self.detector.belief)   # looks = belief in clean-pass equivalents
         planner.releaseAfter, planner.minSep = self.releaseAfter, self.minSep
         planner.drift, planner.linked = bool(self.drift), bool(self.link)
         planner.passesNeeded, planner.scanSlow, planner.eightWay, planner.sight = (
@@ -365,7 +371,7 @@ class Simulation:
         known, r = self.liveMap.noFly, self.obstacle_setting("obsSight")
         new = False
         for drone in self.drones:
-            px, py = drone.position
+            px, py = self.true_pos(drone)  # obstacles are seen physically
             for y in range(py - r, py + r + 1):
                 for x in range(px - r, px + r + 1):
                     if (x, y) in truth and (x, y) not in known:
@@ -387,28 +393,41 @@ class Simulation:
                 visitedBy.append(drone.index)
                 self.liveMap.touch()
 
+    def true_pos(self, drone):
+        """Where the drone really is: its position, or with driftSteer "belief" its truePos."""
+        return drone.truePos if self.beliefSteer else drone.position
+
     def sense(self):
         self.sense_obstacles()
-        if self.spread:  # drift-aware belief (driftbelief.py): readings fused in windows that share one position error
+        if self.beliefSteer:  # readings are of the cells around the true position (and recorded at true cell + error)
+            believed = {}
             for drone in self.drones:
-                self.spread.sense(drone, self.drift.offset[drone.index] if self.drift else None)
-            self.spread.flush(self.tick)
-            if self.link:
-                self.link.sync_obstacles()
+                believed[drone.index], drone.position = drone.position, drone.truePos
+            try:
+                self._sense_readings()
+            finally:
+                for drone in self.drones:
+                    drone.position = believed[drone.index]
+        else:
+            self._sense_readings()
+        if self.link:
+            self.link.sync_obstacles()
+
+    def _sense_readings(self):
+        if self.candidates:  # drift fix (driftbelief.py): every detection is kept as a mine candidate
+            for drone in self.drones:
+                i = drone.index
+                self.candidates.sense(drone, self.drift.offset[i] if self.drift else None, self.drift.believed_sigma(i) if self.drift else 0.0)
             return
         if self.detector:
             for drone in self.drones:
                 self.detector.sense(drone, self.world, self.liveMap, self.drift.offset[drone.index] if self.drift else None)
-            if self.link:
-                self.link.sync_obstacles()
             return
         for drone in self.drones:
             if self.drift:
                 drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"], self.drift.offset[drone.index])
             else:
                 drone.sense(self.world, self.liveMap, self.sensing["hitRate"], self.seed, self.sensing["passesNeeded"])
-        if self.link:
-            self.link.sync_obstacles()
 
     def finished(self):
         return self.planner.done
@@ -496,6 +515,8 @@ class Simulation:
                 drone.clock = min(drone.clock + 1, self.step_cost(drone))
                 drone.ready = drone.clock >= self.step_cost(drone) - 1e-9
         moving = self.link.pilot.resolve_moves() if self.link else self.planner.resolve_moves()
+        if self.beliefSteer:
+            moving = self._true_moves(moving)
         for drone in self.drones:
             if drone.paused:
                 drone.ticks["pause"] += 1
@@ -503,6 +524,9 @@ class Simulation:
             elif drone in moving:
                 drone.ticks["scan" if drone.scanning and self.sensing["scanSlow"] > 1 else "travel"] += 1
                 drone.clock -= self.step_cost(drone)
+                if self.beliefSteer:  # the commanded step, flown from where the drone really is
+                    (bx, by), (nx, ny), (tx, ty) = drone.position, drone.route[0], drone.truePos
+                    drone.truePos = (tx + nx - bx, ty + ny - by)
                 drone.advance()
                 # stepping back and forth between a few cells is not progress either
                 drone.stuck = drone.stuck + 1 if self.releaseAfter and drone.position in drone.trail[-9:-1] else 0
@@ -519,6 +543,8 @@ class Simulation:
         self.record_visits()
         if self.drift:
             self.drift.update()
+            if self.beliefSteer:
+                self._update_beliefs()
         self.sense()
         self.tick += 1
         self._disturb_end()
@@ -528,6 +554,66 @@ class Simulation:
             self.planner.plan(self.tick)
         self.version += 1
         return True
+
+    def _true_moves(self, moving):
+        """driftSteer "belief": of the planner's movers, the ones whose step is possible from the true position: a single
+        step, onto the field, not into a flight-blocking obstacle, not onto or through another drone's true cell, and
+        not closing to under minSep there. Drones see each other and obstacles, so these rules hold on true cells."""
+        eight = self.sensing["eightWay"]
+        moving = set(moving)
+        step = {}
+        for drone in list(moving):
+            (bx, by), (nx, ny) = drone.position, drone.route[0]
+            dx, dy = nx - bx, ny - by
+            if not (max(abs(dx), abs(dy)) == 1 if eight else abs(dx) + abs(dy) == 1):
+                moving.discard(drone)
+                continue
+            tx, ty = drone.truePos
+            dest = (tx + dx, ty + dy)
+            if not self.world.in_bounds(*dest) or dest in self.world.noFly or (
+                    dx and dy and ((tx + dx, ty) in self.world.noFly or (tx, ty + dy) in self.world.noFly)):
+                moving.discard(drone)
+                continue
+            step[drone] = dest
+        changed = True
+        while changed:
+            changed = False
+            final = {d: step[d] if d in moving else d.truePos for d in self.drones}
+            for drone in sorted(moving, key=lambda d: d.index):
+                for other in self.drones:
+                    if other is drone:
+                        continue
+                    gap, was = cheb(final[drone], final[other]), cheb(drone.truePos, other.truePos)
+                    swap = other in moving and final[other] == drone.truePos and final[drone] == other.truePos
+                    if gap == 0 or swap or (self.minSep > 1 and gap < self.minSep and gap < was):
+                        moving.discard(drone)
+                        changed = True
+                        break
+                if changed:
+                    break
+        return moving
+
+    def _update_beliefs(self):
+        """driftSteer "belief": after the error changes, each drone believes it is at truePos + error (clamped to the
+        field). A jump leaves its route's next waypoint out of reach, so steps back to it are put in front."""
+        width, height = self.size
+        for drone in self.fleet:
+            ox, oy = self.drift.offset[drone.index]
+            tx, ty = drone.truePos
+            new = (min(width - 1, max(0, tx + ox)), min(height - 1, max(0, ty + oy)))
+            if new == drone.position:
+                continue
+            drone.position = new
+            if drone.route:
+                goal = drone.route[0]
+                path, (x, y) = [], new
+                while (x, y) != goal:
+                    if x != goal[0]:
+                        x += 1 if goal[0] > x else -1
+                    else:
+                        y += 1 if goal[1] > y else -1
+                    path.append((x, y))
+                drone.route = path + drone.route[1:]
 
     def step_cost(self, drone):
         """Ticks the drone's next step takes: 1, or sqrt(2) diagonally, times scanSlow while it scans."""

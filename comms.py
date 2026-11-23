@@ -12,19 +12,32 @@ drone (its route, leg or lane). A drone keeps flying the last order it received 
 hovers; it avoids the other drones locally. The planner sees only what has arrived, so
 its proof is declared from received readings only.
 
-Drift (position error, RTK is not allowed):
-  drift     sigma in cells of an Ornstein-Uhlenbeck error per drone and axis (0 = off)
-  driftRho  the error's correlation from one tick to the next
-  bias      (dx, dy) cells added to the error
-A drone reads the cells around its true cell but records each reading at true cell + error
-(rounded). Drones steer by their true cells, so movement rules hold on true positions;
-recording the reading off by the error is the same outcome as steering by a wrong belief.
+Drift (position error, RTK is not allowed or is faulty):
+  drift      error scale in cells: the OU sigma per axis ("ou"), or the sd of an RTK spell's offset ("rtk"); 0 = off
+  driftRho   "ou": the error's correlation from one tick to the next
+  bias       (dx, dy) cells added to the error
+  driftMode  "ou" (default): an Ornstein-Uhlenbeck error per drone and axis, always on.
+             "rtk": faulty RTK. The error is exactly 0 except in spells: a spell starts with chance rtkRate per tick
+             (default 0.005, one per ~200 ticks or ~70 s), lasts a geometric number of ticks with mean rtkLen (default 40,
+             ~14 s), and holds one offset drawn per axis from round(N(0, drift)), redrawn until it is non-zero. So a
+             drone is off about rtkRate * rtkLen / (1 + rtkRate * rtkLen) of the time (~17%).
+  rtkKnown   "rtk": True if the drone knows when it is in a spell (its fix is flagged bad); default False
+  driftSteer "true" (default): drones steer by their true cells and record each reading at true cell + error.
+             "belief": drones steer so their BELIEVED position follows the waypoints. Each drone keeps a physical
+             `truePos` that moves at most one step per tick; its `position` (all the planner and the Pilot see) is
+             truePos + error, clamped to the field. A commanded step is flown as the same step from the true position,
+             and is refused if the true cell is off the field, a flight-blocking obstacle, or taken by another drone's
+             true cell (or breaks minSep there): drones see and avoid each other and obstacles physically. When the error
+             changes the believed position jumps, and the route is patched with steps back to its next waypoint.
+             Readings are of the true cells around truePos, recorded at true cell + error.
+A drone's own uncertainty (Drift.believed_sigma): "ou" drift; "rtk" drift during a spell if rtkKnown, else 0 (a
+faulty fix looks like a good one).
 Fixes against drift:
   margin    cells added around every recorded mine in the planner's clearance maps
   lanePitch "tile": lanes 2 * sight + 1 apart (views tile the width); "overlap": 2 * sight apart
             (bous, sweepband and prunesweep lanes)
-  spread    True: a position-uncertainty-aware mine belief instead of trusting the believed cell; keys spreadSigma,
-            spreadWindow, spreadClearP, spreadCover, spreadMineP (see driftbelief.py). Off by default.
+  candidates True: mine candidates (driftbelief.py): every detection is kept as a candidate cell grouped with nearby
+            ones into one mine hypothesis, and dropped only when re-read clean and another member is confirmed
 """
 import math
 import random
@@ -33,7 +46,8 @@ from Drones import spawn_drones
 from Grid import Grid, MineSet
 from algs import BasePlanner
 
-DEFAULTS = {"period": 1, "latency": 0, "loss": 0.0, "drift": 0.0, "driftRho": 0.95, "bias": (0, 0), "margin": 0, "lanePitch": "tile"}
+DEFAULTS = {"period": 1, "latency": 0, "loss": 0.0, "drift": 0.0, "driftRho": 0.95, "bias": (0, 0), "margin": 0, "lanePitch": "tile",
+            "driftMode": "ou", "rtkRate": 0.005, "rtkLen": 40, "rtkKnown": False, "driftSteer": "true"}
 LINK_KEYS = ("period", "latency", "loss")
 
 
@@ -51,13 +65,16 @@ def drifting(comms):
 
 
 class Drift:
-    """Per-drone Ornstein-Uhlenbeck position error; `offset[i]` is drone i's rounded error this tick."""
+    """Per-drone position error; `offset[i]` is drone i's rounded error this tick (see driftMode)."""
 
     def __init__(self, sim):
         c = settings(sim.comms)
         self.sigma, self.rho, self.bias = float(c["drift"]), float(c["driftRho"]), tuple(c["bias"])
+        self.mode = c["driftMode"]
+        self.rtkRate, self.rtkLen, self.rtkKnown = float(c["rtkRate"]), float(c["rtkLen"]), bool(c["rtkKnown"])
         self.rng = random.Random(f"drift,{sim.seed}")
         self.err = {d.index: [0.0, 0.0] for d in sim.drones}  # drones are calibrated at launch
+        self.spell = {d.index: 0 for d in sim.drones}  # "rtk": ticks left in the drone's current bad spell
         self.offset = {}
         self._round()
 
@@ -65,11 +82,37 @@ class Drift:
         self.offset = {i: (round(e[0] + self.bias[0]), round(e[1] + self.bias[1])) for i, e in self.err.items()}
 
     def update(self):
+        if self.mode == "rtk":
+            self._update_rtk()
+            return
         kick = self.sigma * math.sqrt(1 - self.rho * self.rho)
         for e in self.err.values():
             for a in range(2):
                 e[a] = e[a] * self.rho + (self.rng.gauss(0, kick) if kick else 0.0)
         self._round()
+
+    def _update_rtk(self):
+        """Faulty RTK: error 0, except spells holding one non-zero rounded offset. Every drone draws every tick."""
+        rng = self.rng
+        for i, e in self.err.items():
+            start, stop = rng.random(), rng.random()
+            if self.spell[i]:
+                if stop < 1 / max(1.0, self.rtkLen):  # geometric length, mean rtkLen
+                    self.spell[i] = 0
+                    e[0], e[1] = 0.0, 0.0
+            elif start < self.rtkRate and self.sigma > 0:
+                offset = (0, 0)
+                while offset == (0, 0):
+                    offset = (round(rng.gauss(0, self.sigma)), round(rng.gauss(0, self.sigma)))
+                e[0], e[1] = float(offset[0]), float(offset[1])
+                self.spell[i] = 1
+        self._round()
+
+    def believed_sigma(self, i):
+        """The error sd drone i believes it has: "ou" drift; "rtk" drift in a known spell, else 0 (a faulty fix looks good)."""
+        if self.mode != "rtk":
+            return self.sigma
+        return self.sigma if (self.rtkKnown and self.spell[i]) else 0.0
 
 
 class Pilot(BasePlanner):
