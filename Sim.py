@@ -411,6 +411,7 @@ class Simulation:
         else:
             self._sense_readings()
         if self.link:
+            self.link.stamp()
             self.link.sync_obstacles()
 
     def _sense_readings(self):
