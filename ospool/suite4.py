@@ -51,7 +51,17 @@ FACTORS = {  # factor -> {level name: changes to the world dict}; groups are nes
     "edge": {"1": {}, "0.6": {"detect": {"hitEdge": 0.6, "belief": True}}},
     "obstacles": {"none": {}, "trees2": {"obstacles": {"kind": "trees"}}, "both": {"obstacles": {"kind": "both"}}},
     "comms": {"ideal": {}, "p5": {"comms": {"period": 5, "loss": 0.3, "latency": 2}}, "p10": {"comms": {"period": 10, "loss": 0.3, "latency": 3}}},
-    "drift": {"0": {}, "0.5": {"comms": {"drift": 0.5}}, "1.0": {"comms": {"drift": 1.0}}},
+    # drift: drones steer by believed position (driftSteer belief); "rtk" = faulty RTK spells, "ou" = always-on error;
+    # "+m1" = the 1-cell margin fix (the only fix that helped, DECISIONS.md drift section)
+    "drift": {"0": {},
+              "rtk0.5": {"comms": {"drift": 0.5, "driftMode": "rtk", "driftSteer": "belief"}},
+              "rtk1": {"comms": {"drift": 1.0, "driftMode": "rtk", "driftSteer": "belief"}},
+              "rtk1+m1": {"comms": {"drift": 1.0, "driftMode": "rtk", "driftSteer": "belief", "margin": 1}},
+              "rtk2": {"comms": {"drift": 2.0, "driftMode": "rtk", "driftSteer": "belief"}},
+              "rtk2+m1": {"comms": {"drift": 2.0, "driftMode": "rtk", "driftSteer": "belief", "margin": 1}},
+              "ou0.5": {"comms": {"drift": 0.5, "driftSteer": "belief"}},
+              "ou0.5+m1": {"comms": {"drift": 0.5, "driftSteer": "belief", "margin": 1}},
+              "ou1": {"comms": {"drift": 1.0, "driftSteer": "belief"}}},
 }
 H_GRID = {"passesNeeded": [1, 2, 3], "scanSlow": [1, 2, 3], "mapKind": ["uniform", "ramp", "lines"], "sight": [1, 2]}
 
