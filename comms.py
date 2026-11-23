@@ -326,6 +326,11 @@ class Link:
             self.proxyOf[i].stuck, self.proxyOf[i].paused = stuck, paused
             if finished and orderId == self.sent[i][0] and self.proxyOf[i] in self.proxies:  # it flew the planner's latest order to the end
                 sim.planner.order_done(self.proxyOf[i])
+                # whatever the planner sends next is a new job, even if it is the same waypoints again (bous mopping up
+                # re-picks the one cell left that the drone just flew past): with the old id the Pilot took it as the
+                # finished order and the drone hovered next to that cell for ever
+                if self.sent[i][1]:
+                    self.sent[i] = (self.sent[i][0], None, self.sent[i][2])
             self.reports += 1
         sim.planner.plan(tick)
         if sim.planner.done:
