@@ -1,0 +1,8 @@
+GridTesting (2.25%)  inflate  20/20 clean | ticks avg    834 p90  1056 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.1 s/run
+GridTesting (2.25%)  bous     20/20 clean | ticks avg    511 p90   584 | best width 20/20 | fully optimal 10/20 | extra length  3.6% | 1.0 s/run
+dense (5%)           inflate  20/20 clean | ticks avg    906 p90  1233 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.5 s/run
+dense (5%)           bous     20/20 clean | ticks avg    421 p90   517 | best width 20/20 | fully optimal 8/20 | extra length  1.8% | 0.8 s/run
+  PROBLEM inflate 'clustered (5%)' seed 4: no answer after 20000 ticks
+clustered (5%)       inflate  19/20 clean | ticks avg    909 p90  1182 | best width 19/19 | fully optimal 19/19 | extra length  0.0% | 3.5 s/run
+clustered (5%)       bous     20/20 clean | ticks avg    478 p90   568 | best width 20/20 | fully optimal 12/20 | extra length  0.8% | 0.9 s/run
+SOME RUNS BROKE A RULE (see above)

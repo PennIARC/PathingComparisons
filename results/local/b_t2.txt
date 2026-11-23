@@ -1,0 +1,7 @@
+GridTesting (2.25%)  inflate  20/20 clean | ticks avg   1178 p90  1588 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.2 s/run
+GridTesting (2.25%)  bous     20/20 clean | ticks avg    523 p90   596 | best width 20/20 | fully optimal 10/20 | extra length  3.6% | 1.1 s/run
+dense (5%)           inflate  20/20 clean | ticks avg   1268 p90  1763 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.7 s/run
+dense (5%)           bous     20/20 clean | ticks avg    431 p90   529 | best width 20/20 | fully optimal 8/20 | extra length  1.8% | 0.8 s/run
+clustered (5%)       inflate  20/20 clean | ticks avg   1308 p90  1671 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.6 s/run
+clustered (5%)       bous     20/20 clean | ticks avg    489 p90   580 | best width 20/20 | fully optimal 12/20 | extra length  0.8% | 0.9 s/run
+every run held the rules
