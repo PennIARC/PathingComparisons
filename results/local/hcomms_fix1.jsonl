@@ -1,0 +1,18 @@
+{"id": 64744, "method": "cuthunt-Q1F12", "ticks": 1422, "problems": [], "width": 3, "bestWidth": 3, "comms": {"period": 5, "loss": 0.3, "latency": 2}, "error": null, "wall": 13.3}
+{"id": 60563, "method": "inflate-Q1F8", "ticks": 1363, "problems": [], "width": 4, "bestWidth": 4, "comms": {"period": 10, "loss": 0.3, "latency": 3}, "error": null, "wall": 10.2}
+{"id": 61998, "method": "inflate-Q4F4", "ticks": 1885, "problems": [], "width": 4, "bestWidth": 4, "comms": {"period": 20, "loss": 0.5, "latency": 5}, "error": null, "wall": 8.6}
+{"id": 64526, "method": "cuthunt-Q1F8", "ticks": 1330, "problems": [], "width": 4, "bestWidth": 4, "comms": {"period": 3, "loss": 0.2, "latency": 1}, "error": null, "wall": 15.5}
+{"id": 12110, "method": "cuthunt", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 10, "loss": 0.3, "latency": 3, "drift": 1.0, "driftSteer": "belief"}, "error": null, "wall": 65.3}
+{"id": 64364, "method": "cuthunt-Q1F4", "ticks": 1603, "problems": [], "width": 3, "bestWidth": 3, "comms": {"period": 10, "loss": 0.3, "latency": 3}, "error": null, "wall": 9.3}
+{"id": 64562, "method": "cuthunt-Q1F8", "ticks": 1243, "problems": [], "width": 3, "bestWidth": 3, "comms": {"period": 10, "loss": 0.3, "latency": 3}, "error": null, "wall": 7.4}
+{"id": 15725, "method": "cuthunt-q", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 10, "loss": 0.3, "latency": 3, "drift": 0.5, "driftSteer": "belief"}, "error": null, "wall": 25.1}
+{"id": 3277, "method": "inflate", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 5, "loss": 0.3, "latency": 2}, "error": null, "wall": 14.0}
+{"id": 61569, "method": "inflate-Q2F12", "ticks": 993, "problems": [], "width": 3, "bestWidth": 3, "comms": {"period": 10, "loss": 0.3, "latency": 3}, "error": null, "wall": 8.1}
+{"id": 3334, "method": "inflate-q", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 5, "loss": 0.3, "latency": 2}, "error": null, "wall": 17.6}
+{"id": 7545, "method": "prunesweep", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 10, "loss": 0.3, "latency": 3, "drift": 1.0, "driftSteer": "belief"}, "error": null, "wall": 137.6}
+{"id": 12698, "method": "cuthunt", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 10, "loss": 0.3, "latency": 3, "drift": 1.0, "driftSteer": "belief"}, "error": null, "wall": 48.7}
+{"id": 64762, "method": "cuthunt-Q1F12", "ticks": 1243, "problems": [], "width": 3, "bestWidth": 3, "comms": {"period": 10, "loss": 0.3, "latency": 3}, "error": null, "wall": 7.1}
+{"id": 64362, "method": "cuthunt-Q1F4", "ticks": 1243, "problems": [], "width": 3, "bestWidth": 3, "comms": {"period": 10, "loss": 0.3, "latency": 3}, "error": null, "wall": 6.8}
+{"id": 64544, "method": "cuthunt-Q1F8", "ticks": 1422, "problems": [], "width": 3, "bestWidth": 3, "comms": {"period": 5, "loss": 0.3, "latency": 2}, "error": null, "wall": 11.6}
+{"id": 15665, "method": "cuthunt-q", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 10, "loss": 0.3, "latency": 3, "drift": 0.5, "driftMode": "rtk", "driftSteer": "belief"}, "error": null, "wall": 19.2}
+{"id": 12745, "method": "inflate", "ticks": 20000, "problems": ["no answer after 20000 ticks"], "width": null, "bestWidth": null, "comms": {"period": 10, "loss": 0.3, "latency": 3, "drift": 1.0, "driftSteer": "belief"}, "error": null, "wall": 35.9}

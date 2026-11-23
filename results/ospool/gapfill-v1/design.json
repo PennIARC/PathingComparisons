@@ -1,0 +1,157 @@
+{
+ "rerunOn": "7fc25ea",
+ "densities": {
+  "2.25%": 0.0225,
+  "5%": 0.05
+ },
+ "pinned": {
+  "HOLD_PATH": false,
+  "SIDE_WEIGHT": null,
+  "SIDE_MODE": "path",
+  "EXPLORE": "one",
+  "LEVEL": "bisect",
+  "QUEUE": 1,
+  "REFILL": false,
+  "FALLBACK": 0
+ },
+ "runs": 1720,
+ "runsPerPart": {
+  "G24": 1000,
+  "SW": 560,
+  "MH": 240
+ },
+ "parts": {
+  "G24": {
+   "height": 150,
+   "width": 40,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "reproduces": "first 24-config Inflate grid (SCORE x SHARE x HOLD_PATH), 127d2f3",
+   "configs": [
+    "artifact/greedy/hold=off",
+    "artifact/greedy/hold=on",
+    "artifact/global/hold=off",
+    "artifact/global/hold=on",
+    "artifact/finish/hold=off",
+    "artifact/finish/hold=on",
+    "artifact/slabs/hold=off",
+    "artifact/slabs/hold=on",
+    "artifact/zones/hold=off",
+    "artifact/zones/hold=on",
+    "artifact/blocks/hold=off",
+    "artifact/blocks/hold=on",
+    "travel/greedy/hold=off",
+    "travel/greedy/hold=on",
+    "travel/global/hold=off",
+    "travel/global/hold=on",
+    "travel/finish/hold=off",
+    "travel/finish/hold=on",
+    "travel/slabs/hold=off",
+    "travel/slabs/hold=on",
+    "travel/zones/hold=off",
+    "travel/zones/hold=on",
+    "travel/blocks/hold=off",
+    "travel/blocks/hold=on"
+   ]
+  },
+  "SW": {
+   "height": 75,
+   "width": 40,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "reproduces": "540-run side-weight grid (travel, hold off, SHARE x SIDE_WEIGHT), d934d08/4e3e416",
+   "configs": [
+    "greedy/off",
+    "greedy/w=0.0",
+    "greedy/w=0.25",
+    "greedy/w=0.5",
+    "global/off",
+    "global/w=0.0",
+    "global/w=0.25",
+    "global/w=0.5",
+    "finish/off",
+    "finish/w=0.0",
+    "finish/w=0.25",
+    "finish/w=0.5",
+    "slabs/off",
+    "slabs/w=0.0",
+    "slabs/w=0.25",
+    "slabs/w=0.5",
+    "zones/off",
+    "zones/w=0.0",
+    "zones/w=0.25",
+    "zones/w=0.5",
+    "blocks/off",
+    "blocks/w=0.0",
+    "blocks/w=0.25",
+    "blocks/w=0.5",
+    "halves/w=0.0",
+    "halves/w=0.25",
+    "halves/w=0.5"
+   ]
+  },
+  "MH": {
+   "height": 75,
+   "width": 40,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "reproduces": "map-halves test (travel, greedy, SIDE_MODE x SIDE_WEIGHT), ae76596",
+   "configs": [
+    "off/path",
+    "w=0.0/path",
+    "w=0.0/map",
+    "w=0.05/path",
+    "w=0.05/map",
+    "w=0.1/path",
+    "w=0.1/map",
+    "w=0.2/path",
+    "w=0.2/map",
+    "w=0.5/path",
+    "w=0.5/map"
+   ]
+  }
+ },
+ "notReRun": {
+  "TP2": "turn penalty 2 = about +40% for Inflate: results/local/b_t0.txt vs b_t2.txt (20 seeds, 40x150)"
+ }
+}

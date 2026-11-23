@@ -1,0 +1,824 @@
+{
+ "G24": {
+  "commit": "127d2f3",
+  "command": "heuristic_grid.py 20",
+  "field": "40x150",
+  "seeds": 20,
+  "ranAt": "2026-11-21T22:14:26.580Z",
+  "rows": {
+   "2.25%": {
+    "bous": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 463,
+     "p90": 594
+    },
+    "travel/slabs/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 733,
+     "p90": 889
+    },
+    "travel/slabs/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 733,
+     "p90": 889
+    },
+    "travel/finish/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 756,
+     "p90": 938
+    },
+    "travel/finish/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 756,
+     "p90": 938
+    },
+    "travel/global/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 764,
+     "p90": 936
+    },
+    "travel/global/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 764,
+     "p90": 936
+    },
+    "artifact/slabs/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 773,
+     "p90": 1014
+    },
+    "artifact/slabs/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 773,
+     "p90": 1014
+    },
+    "travel/zones/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 788,
+     "p90": 987
+    },
+    "travel/zones/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 788,
+     "p90": 987
+    },
+    "artifact/zones/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 807,
+     "p90": 1012
+    },
+    "artifact/zones/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 807,
+     "p90": 1012
+    },
+    "travel/blocks/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 834,
+     "p90": 1021
+    },
+    "travel/blocks/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 834,
+     "p90": 1021
+    },
+    "artifact/blocks/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 847,
+     "p90": 1010
+    },
+    "artifact/blocks/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 847,
+     "p90": 1010
+    },
+    "artifact/finish/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 862,
+     "p90": 1035
+    },
+    "artifact/finish/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 862,
+     "p90": 1035
+    },
+    "artifact/global/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 928,
+     "p90": 1194
+    },
+    "artifact/global/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 928,
+     "p90": 1194
+    },
+    "artifact/greedy/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 939,
+     "p90": 1112
+    },
+    "artifact/greedy/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 939,
+     "p90": 1112
+    },
+    "travel/greedy/hold=off": {
+     "clean": 19,
+     "runs": 20,
+     "ticksAvg": 797,
+     "p90": 1001
+    },
+    "travel/greedy/hold=on": {
+     "clean": 19,
+     "runs": 20,
+     "ticksAvg": 797,
+     "p90": 1001
+    }
+   },
+   "5%": {
+    "bous": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 401,
+     "p90": 481
+    },
+    "travel/slabs/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 678,
+     "p90": 842
+    },
+    "travel/slabs/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 678,
+     "p90": 842
+    },
+    "travel/zones/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 728,
+     "p90": 885
+    },
+    "travel/zones/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 728,
+     "p90": 885
+    },
+    "artifact/slabs/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 746,
+     "p90": 927
+    },
+    "artifact/slabs/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 746,
+     "p90": 927
+    },
+    "artifact/zones/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 782,
+     "p90": 958
+    },
+    "artifact/zones/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 782,
+     "p90": 958
+    },
+    "travel/blocks/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 824,
+     "p90": 971
+    },
+    "travel/blocks/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 824,
+     "p90": 971
+    },
+    "travel/global/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 852,
+     "p90": 1092
+    },
+    "travel/global/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 852,
+     "p90": 1092
+    },
+    "artifact/blocks/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 858,
+     "p90": 1133
+    },
+    "artifact/blocks/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 858,
+     "p90": 1133
+    },
+    "travel/finish/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 872,
+     "p90": 996
+    },
+    "travel/finish/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 872,
+     "p90": 996
+    },
+    "artifact/finish/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 899,
+     "p90": 1096
+    },
+    "artifact/finish/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 899,
+     "p90": 1096
+    },
+    "artifact/greedy/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 939,
+     "p90": 1206
+    },
+    "artifact/greedy/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 939,
+     "p90": 1206
+    },
+    "artifact/global/hold=off": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 951,
+     "p90": 1211
+    },
+    "artifact/global/hold=on": {
+     "clean": 20,
+     "runs": 20,
+     "ticksAvg": 951,
+     "p90": 1211
+    },
+    "travel/greedy/hold=off": {
+     "clean": 19,
+     "runs": 20,
+     "ticksAvg": 909,
+     "p90": 1091
+    },
+    "travel/greedy/hold=on": {
+     "clean": 19,
+     "runs": 20,
+     "ticksAvg": 909,
+     "p90": 1091
+    }
+   }
+  },
+  "rawOutput": "== GridTesting (2.25%), turn penalty 0\nbous                                     20/20 clean | ticks avg    463 p90   594 | best width 20/20 | fully optimal 7/20 | extra length  2.8% | 0.9 s/run\ninflate travel   slabs   hold=off        20/20 clean | ticks avg    733 p90   889 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.0 s/run\ninflate travel   slabs   hold=on         20/20 clean | ticks avg    733 p90   889 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 0.8 s/run\ninflate travel   finish  hold=off        20/20 clean | ticks avg    756 p90   938 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.7 s/run\ninflate travel   finish  hold=on         20/20 clean | ticks avg    756 p90   938 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.4 s/run\ninflate travel   global  hold=off        20/20 clean | ticks avg    764 p90   936 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.9 s/run\ninflate travel   global  hold=on         20/20 clean | ticks avg    764 p90   936 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 3.6 s/run\ninflate artifact slabs   hold=off        20/20 clean | ticks avg    773 p90  1014 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.4 s/run\ninflate artifact slabs   hold=on         20/20 clean | ticks avg    773 p90  1014 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.3 s/run\ninflate travel   zones   hold=off        20/20 clean | ticks avg    788 p90   987 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.1 s/run\ninflate travel   zones   hold=on         20/20 clean | ticks avg    788 p90   987 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 0.9 s/run\ninflate artifact zones   hold=off        20/20 clean | ticks avg    807 p90  1012 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.4 s/run\ninflate artifact zones   hold=on         20/20 clean | ticks avg    807 p90  1012 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.2 s/run\ninflate travel   blocks  hold=off        20/20 clean | ticks avg    834 p90  1021 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.0 s/run\ninflate travel   blocks  hold=on         20/20 clean | ticks avg    834 p90  1021 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 0.7 s/run\ninflate artifact blocks  hold=off        20/20 clean | ticks avg    847 p90  1010 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.0 s/run\ninflate artifact blocks  hold=on         20/20 clean | ticks avg    847 p90  1010 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 0.8 s/run\ninflate artifact finish  hold=off        20/20 clean | ticks avg    862 p90  1035 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 8.5 s/run\ninflate artifact finish  hold=on         20/20 clean | ticks avg    862 p90  1035 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 8.7 s/run\ninflate artifact global  hold=off        20/20 clean | ticks avg    928 p90  1194 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 8.6 s/run\ninflate artifact global  hold=on         20/20 clean | ticks avg    928 p90  1194 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 8.2 s/run\ninflate artifact greedy  hold=off        20/20 clean | ticks avg    939 p90  1112 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 5.0 s/run\ninflate artifact greedy  hold=on         20/20 clean | ticks avg    939 p90  1112 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 4.9 s/run\ninflate travel   greedy  hold=off        19/20 clean | ticks avg    797 p90  1001 | best width 19/19 | fully optimal 19/19 | extra length  0.0% | 2.0 s/run\ninflate travel   greedy  hold=on         19/20 clean | ticks avg    797 p90  1001 | best width 19/19 | fully optimal 19/19 | extra length  0.0% | 1.6 s/run\n== dense (5%), turn penalty 0\nbous                                     20/20 clean | ticks avg    401 p90   481 | best width 20/20 | fully optimal 6/20 | extra length  2.2% | 0.7 s/run\ninflate travel   slabs   hold=off        20/20 clean | ticks avg    678 p90   842 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.5 s/run\ninflate travel   slabs   hold=on         20/20 clean | ticks avg    678 p90   842 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.1 s/run\ninflate travel   zones   hold=off        20/20 clean | ticks avg    728 p90   885 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.7 s/run\ninflate travel   zones   hold=on         20/20 clean | ticks avg    728 p90   885 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.2 s/run\ninflate artifact slabs   hold=off        20/20 clean | ticks avg    746 p90   927 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.7 s/run\ninflate artifact slabs   hold=on         20/20 clean | ticks avg    746 p90   927 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.3 s/run\ninflate artifact zones   hold=off        20/20 clean | ticks avg    782 p90   958 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.8 s/run\ninflate artifact zones   hold=on         20/20 clean | ticks avg    782 p90   958 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.4 s/run\ninflate travel   blocks  hold=off        20/20 clean | ticks avg    824 p90   971 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.4 s/run\ninflate travel   blocks  hold=on         20/20 clean | ticks avg    824 p90   971 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 0.9 s/run\ninflate travel   global  hold=off        20/20 clean | ticks avg    852 p90  1092 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 5.4 s/run\ninflate travel   global  hold=on         20/20 clean | ticks avg    852 p90  1092 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 4.9 s/run\ninflate artifact blocks  hold=off        20/20 clean | ticks avg    858 p90  1133 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 1.4 s/run\ninflate artifact blocks  hold=on         20/20 clean | ticks avg    858 p90  1133 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 0.9 s/run\ninflate travel   finish  hold=off        20/20 clean | ticks avg    872 p90   996 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 5.5 s/run\ninflate travel   finish  hold=on         20/20 clean | ticks avg    872 p90   996 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 5.2 s/run\ninflate artifact finish  hold=off        20/20 clean | ticks avg    899 p90  1096 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 9.3 s/run\ninflate artifact finish  hold=on         20/20 clean | ticks avg    899 p90  1096 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 8.4 s/run\ninflate artifact greedy  hold=off        20/20 clean | ticks avg    939 p90  1206 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 4.9 s/run\ninflate artifact greedy  hold=on         20/20 clean | ticks avg    939 p90  1206 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 4.6 s/run\ninflate artifact global  hold=off        20/20 clean | ticks avg    951 p90  1211 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 9.3 s/run\ninflate artifact global  hold=on         20/20 clean | ticks avg    951 p90  1211 | best width 20/20 | fully optimal 20/20 | extra length  0.0% | 8.6 s/run\ninflate travel   greedy  hold=off        19/20 clean | ticks avg    909 p90  1091 | best width 19/19 | fully optimal 19/19 | extra length  0.0% | 2.8 s/run\ninflate travel   greedy  hold=on         19/20 clean | ticks avg    909 p90  1091 | best width 19/19 | fully optimal 19/19 | extra length  0.0% | 2.2 s/run"
+ },
+ "SW": {
+  "commit": "d934d08 + 4e3e416",
+  "command": "heuristic_grid.py --fixed HOLD_PATH=False SCORE=travel",
+  "field": "40x75",
+  "seeds": 10,
+  "ranAt": "2026-11-21T22:43:20.963Z",
+  "rows": {
+   "2.25%": {
+    "bous": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 258,
+     "p90": 302
+    },
+    "finish/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 347,
+     "p90": 448
+    },
+    "finish/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 348,
+     "p90": 458
+    },
+    "global/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 352,
+     "p90": 425
+    },
+    "finish/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 354,
+     "p90": 486
+    },
+    "finish/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 362,
+     "p90": 452
+    },
+    "global/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 363,
+     "p90": 436
+    },
+    "global/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 367,
+     "p90": 464
+    },
+    "global/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 371,
+     "p90": 447
+    },
+    "blocks/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 376,
+     "p90": 480
+    },
+    "blocks/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 377,
+     "p90": 539
+    },
+    "blocks/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 378,
+     "p90": 531
+    },
+    "slabs/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 385,
+     "p90": 464
+    },
+    "slabs/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 385,
+     "p90": 481
+    },
+    "blocks/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 387,
+     "p90": 487
+    },
+    "greedy/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 389,
+     "p90": 452
+    },
+    "zones/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 398,
+     "p90": 536
+    },
+    "zones/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 400,
+     "p90": 549
+    },
+    "halves/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 402,
+     "p90": 485
+    },
+    "halves/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 402,
+     "p90": 485
+    },
+    "greedy/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 404,
+     "p90": 493
+    },
+    "greedy/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 405,
+     "p90": 547
+    },
+    "zones/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 412,
+     "p90": 491
+    },
+    "halves/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 414,
+     "p90": 485
+    },
+    "zones/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 416,
+     "p90": 509
+    },
+    "greedy/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 419,
+     "p90": 481
+    },
+    "slabs/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 430,
+     "p90": 577
+    },
+    "slabs/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 440,
+     "p90": 510
+    }
+   },
+   "5%": {
+    "bous": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 219,
+     "p90": 284
+    },
+    "zones/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 331,
+     "p90": 552
+    },
+    "zones/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 341,
+     "p90": 544
+    },
+    "zones/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 349,
+     "p90": 481
+    },
+    "halves/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 365,
+     "p90": 565
+    },
+    "halves/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 365,
+     "p90": 565
+    },
+    "global/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 366,
+     "p90": 530
+    },
+    "zones/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 367,
+     "p90": 604
+    },
+    "halves/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 373,
+     "p90": 565
+    },
+    "global/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 376,
+     "p90": 551
+    },
+    "slabs/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 378,
+     "p90": 517
+    },
+    "finish/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 378,
+     "p90": 553
+    },
+    "finish/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 382,
+     "p90": 592
+    },
+    "slabs/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 390,
+     "p90": 484
+    },
+    "slabs/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 394,
+     "p90": 537
+    },
+    "global/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 395,
+     "p90": 550
+    },
+    "finish/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 398,
+     "p90": 550
+    },
+    "finish/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 402,
+     "p90": 567
+    },
+    "slabs/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 407,
+     "p90": 596
+    },
+    "global/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 412,
+     "p90": 599
+    },
+    "blocks/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 414,
+     "p90": 606
+    },
+    "blocks/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 423,
+     "p90": 653
+    },
+    "blocks/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 429,
+     "p90": 736
+    },
+    "blocks/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 430,
+     "p90": 595
+    },
+    "greedy/w=0.5": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 435,
+     "p90": 631
+    },
+    "greedy/w=0.0": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 436,
+     "p90": 774
+    },
+    "greedy/w=0.25": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 441,
+     "p90": 603
+    },
+    "greedy/off": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 443,
+     "p90": 720
+    }
+   }
+  },
+  "rawOutput": "== GridTesting (2.25%), turn penalty 0\nbous                                     10/10 clean | ticks avg    258 p90   302 | optimal 8/10 | +len  0.8% | 0.5 s/run\nfinish  side=w=0.25 10/10 clean | ticks avg    347 p90   448 | optimal 10/10 | +len  0.0% | 0.9 s/run\nfinish  side=off    10/10 clean | ticks avg    348 p90   458 | optimal 10/10 | +len  0.0% | 0.9 s/run\nglobal  side=w=0.25 10/10 clean | ticks avg    352 p90   425 | optimal 10/10 | +len  0.0% | 0.9 s/run\nfinish  side=w=0.0  10/10 clean | ticks avg    354 p90   486 | optimal 10/10 | +len  0.0% | 1.0 s/run\nfinish  side=w=0.5  10/10 clean | ticks avg    362 p90   452 | optimal 10/10 | +len  0.0% | 0.9 s/run\nglobal  side=w=0.5  10/10 clean | ticks avg    363 p90   436 | optimal 10/10 | +len  0.0% | 0.9 s/run\nglobal  side=off    10/10 clean | ticks avg    367 p90   464 | optimal 10/10 | +len  0.0% | 0.9 s/run\nglobal  side=w=0.0  10/10 clean | ticks avg    371 p90   447 | optimal 10/10 | +len  0.0% | 0.9 s/run\nblocks  side=w=0.0  10/10 clean | ticks avg    376 p90   480 | optimal 10/10 | +len  0.0% | 0.3 s/run\nblocks  side=w=0.25 10/10 clean | ticks avg    377 p90   539 | optimal 10/10 | +len  0.0% | 0.3 s/run\nblocks  side=w=0.5  10/10 clean | ticks avg    378 p90   531 | optimal 10/10 | +len  0.0% | 0.3 s/run\nslabs   side=off    10/10 clean | ticks avg    385 p90   464 | optimal 10/10 | +len  0.0% | 0.3 s/run\nslabs   side=w=0.5  10/10 clean | ticks avg    385 p90   481 | optimal 10/10 | +len  0.0% | 0.4 s/run\nblocks  side=off    10/10 clean | ticks avg    387 p90   487 | optimal 10/10 | +len  0.0% | 0.3 s/run\ngreedy  side=off    10/10 clean | ticks avg    389 p90   452 | optimal 10/10 | +len  0.0% | 0.5 s/run\nzones   side=w=0.0  10/10 clean | ticks avg    398 p90   536 | optimal 10/10 | +len  0.0% | 0.3 s/run\nzones   side=off    10/10 clean | ticks avg    400 p90   549 | optimal 10/10 | +len  0.0% | 0.4 s/run\nhalves  side=w=0.25 10/10 clean | ticks avg    402 p90   485 | optimal 10/10 | +len  0.0% | 0.4 s/run\nhalves  side=w=0.5  10/10 clean | ticks avg    402 p90   485 | optimal 10/10 | +len  0.0% | 0.4 s/run\ngreedy  side=w=0.5  10/10 clean | ticks avg    404 p90   493 | optimal 10/10 | +len  0.0% | 0.5 s/run\ngreedy  side=w=0.25 10/10 clean | ticks avg    405 p90   547 | optimal 10/10 | +len  0.0% | 0.5 s/run\nzones   side=w=0.5  10/10 clean | ticks avg    412 p90   491 | optimal 10/10 | +len  0.0% | 0.4 s/run\nhalves  side=w=0.0  10/10 clean | ticks avg    414 p90   485 | optimal 10/10 | +len  0.0% | 0.4 s/run\nzones   side=w=0.25 10/10 clean | ticks avg    416 p90   509 | optimal 10/10 | +len  0.0% | 0.4 s/run\ngreedy  side=w=0.0  10/10 clean | ticks avg    419 p90   481 | optimal 10/10 | +len  0.0% | 0.5 s/run\nslabs   side=w=0.25 10/10 clean | ticks avg    430 p90   577 | optimal 10/10 | +len  0.0% | 0.4 s/run\nslabs   side=w=0.0  10/10 clean | ticks avg    440 p90   510 | optimal 10/10 | +len  0.0% | 0.4 s/run\n== dense (5%), turn penalty 0\nbous                                     10/10 clean | ticks avg    219 p90   284 | optimal 7/10 | +len  0.8% | 0.3 s/run\nzones   side=off    10/10 clean | ticks avg    331 p90   552 | optimal 10/10 | +len  0.0% | 0.4 s/run\nzones   side=w=0.5  10/10 clean | ticks avg    341 p90   544 | optimal 10/10 | +len  0.0% | 0.5 s/run\nzones   side=w=0.25 10/10 clean | ticks avg    349 p90   481 | optimal 10/10 | +len  0.0% | 0.5 s/run\nhalves  side=w=0.25 10/10 clean | ticks avg    365 p90   565 | optimal 10/10 | +len  0.0% | 0.5 s/run\nhalves  side=w=0.5  10/10 clean | ticks avg    365 p90   565 | optimal 10/10 | +len  0.0% | 0.5 s/run\nglobal  side=off    10/10 clean | ticks avg    366 p90   530 | optimal 10/10 | +len  0.0% | 1.2 s/run\nzones   side=w=0.0  10/10 clean | ticks avg    367 p90   604 | optimal 10/10 | +len  0.0% | 0.5 s/run\nhalves  side=w=0.0  10/10 clean | ticks avg    373 p90   565 | optimal 10/10 | +len  0.0% | 0.5 s/run\nglobal  side=w=0.0  10/10 clean | ticks avg    376 p90   551 | optimal 10/10 | +len  0.0% | 1.3 s/run\nslabs   side=off    10/10 clean | ticks avg    378 p90   517 | optimal 10/10 | +len  0.0% | 0.5 s/run\nfinish  side=w=0.25 10/10 clean | ticks avg    378 p90   553 | optimal 10/10 | +len  0.0% | 1.3 s/run\nfinish  side=w=0.0  10/10 clean | ticks avg    382 p90   592 | optimal 10/10 | +len  0.0% | 1.3 s/run\nslabs   side=w=0.0  10/10 clean | ticks avg    390 p90   484 | optimal 10/10 | +len  0.0% | 0.5 s/run\nslabs   side=w=0.25 10/10 clean | ticks avg    394 p90   537 | optimal 10/10 | +len  0.0% | 0.5 s/run\nglobal  side=w=0.25 10/10 clean | ticks avg    395 p90   550 | optimal 10/10 | +len  0.0% | 1.3 s/run\nfinish  side=off    10/10 clean | ticks avg    398 p90   550 | optimal 10/10 | +len  0.0% | 1.3 s/run\nfinish  side=w=0.5  10/10 clean | ticks avg    402 p90   567 | optimal 10/10 | +len  0.0% | 1.4 s/run\nslabs   side=w=0.5  10/10 clean | ticks avg    407 p90   596 | optimal 10/10 | +len  0.0% | 0.5 s/run\nglobal  side=w=0.5  10/10 clean | ticks avg    412 p90   599 | optimal 10/10 | +len  0.0% | 1.4 s/run\nblocks  side=w=0.0  10/10 clean | ticks avg    414 p90   606 | optimal 10/10 | +len  0.0% | 0.5 s/run\nblocks  side=w=0.5  10/10 clean | ticks avg    423 p90   653 | optimal 10/10 | +len  0.0% | 0.5 s/run\nblocks  side=off    10/10 clean | ticks avg    429 p90   736 | optimal 10/10 | +len  0.0% | 0.4 s/run\nblocks  side=w=0.25 10/10 clean | ticks avg    430 p90   595 | optimal 10/10 | +len  0.0% | 0.5 s/run\ngreedy  side=w=0.5  10/10 clean | ticks avg    435 p90   631 | optimal 10/10 | +len  0.0% | 0.6 s/run\ngreedy  side=w=0.0  10/10 clean | ticks avg    436 p90   774 | optimal 10/10 | +len  0.0% | 0.7 s/run\ngreedy  side=w=0.25 10/10 clean | ticks avg    441 p90   603 | optimal 10/10 | +len  0.0% | 0.6 s/run\ngreedy  side=off    10/10 clean | ticks avg    443 p90   720 | optimal 10/10 | +len  0.0% | 0.6 s/run"
+ },
+ "MH": {
+  "commit": "ae76596",
+  "command": "heuristic_grid.py --fixed HOLD_PATH=False SCORE=travel SHARE=greedy SIDE_WEIGHT=None,0.0,0.05,0.1,0.2,0.5",
+  "field": "40x75",
+  "seeds": 10,
+  "ranAt": "2026-11-21T22:53:07.658Z",
+  "rows": {
+   "2.25%": {
+    "bous": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 258,
+     "p90": 302
+    },
+    "w=0.0/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 362,
+     "p90": 442
+    },
+    "w=0.1/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 380,
+     "p90": 510
+    },
+    "w=0.2/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 380,
+     "p90": 510
+    },
+    "w=0.5/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 382,
+     "p90": 510
+    },
+    "w=0.05/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 382,
+     "p90": 510
+    },
+    "off/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 389,
+     "p90": 452
+    },
+    "w=0.1/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 400,
+     "p90": 504
+    },
+    "w=0.5/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 404,
+     "p90": 493
+    },
+    "w=0.2/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 405,
+     "p90": 522
+    },
+    "w=0.05/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 410,
+     "p90": 500
+    },
+    "w=0.0/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 419,
+     "p90": 481
+    }
+   },
+   "5%": {
+    "bous": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 219,
+     "p90": 284
+    },
+    "w=0.0/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 418,
+     "p90": 522
+    },
+    "w=0.5/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 435,
+     "p90": 631
+    },
+    "w=0.0/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 436,
+     "p90": 774
+    },
+    "w=0.2/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 441,
+     "p90": 576
+    },
+    "off/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 443,
+     "p90": 720
+    },
+    "w=0.1/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 444,
+     "p90": 704
+    },
+    "w=0.05/path": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 446,
+     "p90": 594
+    },
+    "w=0.05/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 452,
+     "p90": 620
+    },
+    "w=0.1/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 458,
+     "p90": 620
+    },
+    "w=0.2/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 462,
+     "p90": 620
+    },
+    "w=0.5/map": {
+     "clean": 10,
+     "runs": 10,
+     "ticksAvg": 465,
+     "p90": 620
+    }
+   }
+  },
+  "rawOutput": "== GridTesting (2.25%), turn penalty 0\nbous                                     10/10 clean | ticks avg    258 p90   302 | optimal 8/10 | +len  0.8% | 0.4 s/run\nside=w=0.0  by=map 10/10 clean | ticks avg    362 p90   442 | optimal 10/10 | +len  0.0% | 0.4 s/run\nside=w=0.1  by=map 10/10 clean | ticks avg    380 p90   510 | optimal 10/10 | +len  0.0% | 0.5 s/run\nside=w=0.2  by=map 10/10 clean | ticks avg    380 p90   510 | optimal 10/10 | +len  0.0% | 0.4 s/run\nside=w=0.5  by=map 10/10 clean | ticks avg    382 p90   510 | optimal 10/10 | +len  0.0% | 0.5 s/run\nside=w=0.05 by=map 10/10 clean | ticks avg    382 p90   510 | optimal 10/10 | +len  0.0% | 0.4 s/run\nside=off    by=path 10/10 clean | ticks avg    389 p90   452 | optimal 10/10 | +len  0.0% | 0.5 s/run\nside=w=0.1  by=path 10/10 clean | ticks avg    400 p90   504 | optimal 10/10 | +len  0.0% | 0.5 s/run\nside=w=0.5  by=path 10/10 clean | ticks avg    404 p90   493 | optimal 10/10 | +len  0.0% | 0.5 s/run\nside=w=0.2  by=path 10/10 clean | ticks avg    405 p90   522 | optimal 10/10 | +len  0.0% | 0.5 s/run\nside=w=0.05 by=path 10/10 clean | ticks avg    410 p90   500 | optimal 10/10 | +len  0.0% | 0.5 s/run\nside=w=0.0  by=path 10/10 clean | ticks avg    419 p90   481 | optimal 10/10 | +len  0.0% | 0.5 s/run\n== dense (5%), turn penalty 0\nbous                                     10/10 clean | ticks avg    219 p90   284 | optimal 7/10 | +len  0.8% | 0.3 s/run\nside=w=0.0  by=map 10/10 clean | ticks avg    418 p90   522 | optimal 10/10 | +len  0.0% | 0.6 s/run\nside=w=0.5  by=path 10/10 clean | ticks avg    435 p90   631 | optimal 10/10 | +len  0.0% | 0.6 s/run\nside=w=0.0  by=path 10/10 clean | ticks avg    436 p90   774 | optimal 10/10 | +len  0.0% | 0.7 s/run\nside=w=0.2  by=path 10/10 clean | ticks avg    441 p90   576 | optimal 10/10 | +len  0.0% | 0.7 s/run\nside=off    by=path 10/10 clean | ticks avg    443 p90   720 | optimal 10/10 | +len  0.0% | 0.6 s/run\nside=w=0.1  by=path 10/10 clean | ticks avg    444 p90   704 | optimal 10/10 | +len  0.0% | 0.7 s/run\nside=w=0.05 by=path 10/10 clean | ticks avg    446 p90   594 | optimal 10/10 | +len  0.0% | 0.6 s/run\nside=w=0.05 by=map 10/10 clean | ticks avg    452 p90   620 | optimal 10/10 | +len  0.0% | 0.7 s/run\nside=w=0.1  by=map 10/10 clean | ticks avg    458 p90   620 | optimal 10/10 | +len  0.0% | 0.7 s/run\nside=w=0.2  by=map 10/10 clean | ticks avg    462 p90   620 | optimal 10/10 | +len  0.0% | 0.7 s/run\nside=w=0.5  by=map 10/10 clean | ticks avg    465 p90   620 | optimal 10/10 | +len  0.0% | 0.7 s/run"
+ }
+}
