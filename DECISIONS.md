@@ -332,3 +332,27 @@ btb-suite4-v1 part M had 3,501 problem runs: 595 paths crossing a walk-blocking 
     with OU drift 1.0 plus a link (period 5-10, loss 0.3). 3 of those 8 still pass 20k with drift removed, so drift
     is not the cause. Not yet traced: prunesweep under limited comms with belief detection, slow or stuck (an
     earlier trace showed drones idle ~40% of ticks waiting for orders).
+
+## Every real-world factor at once, after the drift fixes (btb-suite4m-v2, 2026-11-23)
+A rerun of suite4's Morris part (same tasks, ids and seeds) after the drift-fix merge: 17,025 of 17,065 runs back, 0 skipped.
+Output in results/ospool/analysis/suite4m-v2.txt. The study now orients mu (later level minus first) and adds time-to-proof effects.
+- **Problems:** walk crossings 595 -> 2; no answer by 20k ticks ~990 -> 218 (140 bous, the known slow class); "declared no path but one exists" 1,959 (drift or margin false mines, an outcome).
+- **With many factors at once, almost nothing is answerable by the 7-minute limit:** 70-79% of runs have no cleared corridor at 1200 ticks (score 0). Mean scores are 6-8.
+- **Ranking by ticks to proof** (2,760 world x seed pairs, ratio to the best method per pair; geometric mean / 90th percentile / fastest):
+  - inflate-q (QUEUE 6, FALLBACK 8): 1.36 / 2.14 / 831.
+  - cuthunt: 1.48 / 2.21 / 383.
+  - inflate: 1.52 / 2.61 / 625.
+  - cuthunt-q: 1.54 / 2.40 / 291.
+  - prunesweep: 1.74 / 3.82 / 524.
+  - bous: 2.70 / 5.56 / 106.
+  - Score at 1200: prunesweep 8.5 and inflate-q 8.3, the rest 6.0-7.1.
+- **What drives time to proof** (x factor per step, oriented):
+  - Weak footprint edge (hitEdge 0.6 + belief): bous x3.1, prunesweep x3.3, Inflate/cuthunt x1.8-2.0. It is the top factor for every method. Inflate's leg scoring copes with uncertain edge cells far better than whole-lane sweeps.
+  - Limited comms: inflate x1.83, inflate-q x1.08 (the queue fixes Inflate's comms weakness), prunesweep x1.35.
+  - Sight 2 (5x5 footprint): x0.53-0.70.
+  - Turn penalty 3: x1.3-1.7.
+  - Hard regions, wind, pauses, death, false positives: x1.1-1.4 each.
+  - Obstacles: slightly faster to proof (x0.76-0.95), since obstacle cells count as mines and need no scanning.
+  - Drift: averages x1.0-1.1, but |effect| x1.3-1.6, so it interacts strongly with the rest. The 9 drift levels mean few steps per level; per-level drift effects aren't reliable from this design.
+- **Recommendation update:** under realistic combined conditions, queued Inflate is the most robust planner (fastest, best tail after cuthunt, near-best score). Prunesweep remains the pick for clean conditions with a turn cost (suite2/suite4 part ST).
+- **Next:** test QUEUE 1-2 + FALLBACK 12 (best in part Q) in the combined worlds, with a drift design that fixes drift levels per arm instead of mixing 9 levels into Morris steps.

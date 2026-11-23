@@ -148,15 +148,35 @@ def study(resultsDir, designPath):
         if r["part"] == "M":
             byPoint[(r["point"], r["method"])][r["seed"]] = (math.log(r["ticks"]), score(r))
     for m in design.get("methodsM", design["methods"]):
-        eff = collections.defaultdict(list)
+        eff = collections.defaultdict(list)       # oriented: later level in the factor's list minus earlier level
+        vsBase = collections.defaultdict(list)    # (factor, level) -> effects of switching from the first level to it
         for st in design["steps"]:
             a, b = byPoint.get((st["from"], m), {}), byPoint.get((st["to"], m), {})
             common = set(a) & set(b)
             if common:
-                eff[st["factor"]].append(statistics.mean(b[s][1] - a[s][1] for s in common))
-        print(f"\n== M: {m}: IARC score@1200 effects by factor (mu* / mu)")
+                d = statistics.mean(b[s][1] - a[s][1] for s in common)
+                order = design["factors"][st["factor"]]
+                lo, hi = (order.index(lv) for lv in st["levels"])
+                eff[st["factor"]].append(d if hi > lo else -d)
+                if order[0] in st["levels"]:
+                    other = st["levels"][1] if st["levels"][0] == order[0] else st["levels"][0]
+                    vsBase[(st["factor"], other)].append(d if st["levels"][0] == order[0] else -d)
+        tick = collections.defaultdict(list)  # oriented log(ticks to proof) effects: x factor on time to proof
+        for st in design["steps"]:
+            a, b = byPoint.get((st["from"], m), {}), byPoint.get((st["to"], m), {})
+            common = set(a) & set(b)
+            if common:
+                d = statistics.mean(b[s][0] - a[s][0] for s in common)
+                order = design["factors"][st["factor"]]
+                lo, hi = (order.index(lv) for lv in st["levels"])
+                tick[st["factor"]].append(d if hi > lo else -d)
+        print(f"\n== M: {m}: ticks to proof, x factor per step (mean |effect| / oriented mean)")
+        print("  " + "  ".join(f"{f} {math.exp(statistics.mean(abs(e) for e in es)):.2f}/{math.exp(statistics.mean(es)):.2f}"
+                               for f, es in sorted(tick.items(), key=lambda kv: -statistics.mean(abs(e) for e in kv[1]))))
+        print(f"== M: {m}: IARC score@1200 effects by factor (mu* / mu, mu oriented from the first level onwards)")
         for f, es in sorted(eff.items(), key=lambda kv: -statistics.mean(abs(e) for e in kv[1])):
-            print(f"  {f:10} mu* {statistics.mean(abs(e) for e in es):7.1f}  mu {statistics.mean(es):+7.1f}  n {len(es)}")
+            lv = "  ".join(f"{k[1]} {statistics.mean(v):+.0f}({len(v)})" for k, v in sorted(vsBase.items()) if k[0] == f)
+            print(f"  {f:10} mu* {statistics.mean(abs(e) for e in es):7.1f}  mu {statistics.mean(es):+7.1f}  n {len(es)}   vs {design['factors'][f][0]}: {lv}")
     q = collections.defaultdict(list)
     for r in ok:
         if r["part"] == "Q":

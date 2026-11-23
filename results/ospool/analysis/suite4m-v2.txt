@@ -1,0 +1,193 @@
+runs read: 17025, usable: 17025, with problems: 2179
+
+== M: bous: ticks to proof, x factor per step (mean |effect| / oriented mean)
+  edge 3.08/3.08  sight 1.89/0.53  sensor 1.71/1.56  drift 1.62/1.00  obstacles 1.44/0.76  turn 1.42/1.42  fp 1.40/1.27  death 1.38/1.34  hard 1.32/1.30  map 1.30/1.07  wind 1.29/1.27  comms 1.28/1.26  pause 1.24/1.12
+== M: bous: IARC score@1200 effects by factor (mu* / mu, mu oriented from the first level onwards)
+  edge       mu*    14.3  mu   -14.3  n 40   vs 1: 0.6 -14(40)
+  sensor     mu*     8.9  mu    -8.9  n 40   vs cheap: 2pass -6(18)  slow -16(13)
+  sight      mu*     6.3  mu    +5.3  n 40   vs 1: 2 +5(40)
+  drift      mu*     4.5  mu    -3.3  n 40   vs 0: ou0.5 +0(1)  ou0.5+m1 -11(1)  rtk1 -3(1)  rtk2 +5(3)  rtk2+m1 -16(1)
+  hard       mu*     4.4  mu    -4.4  n 40   vs 0: 0.15 -4(40)
+  map        mu*     4.4  mu    +2.5  n 40   vs uniform: lines -1(11)  ramp -2(13)
+  comms      mu*     4.3  mu    -3.8  n 40   vs ideal: p10 -9(12)  p5 -3(12)
+  turn       mu*     4.2  mu    -4.2  n 40   vs 0: 3 -4(40)
+  wind       mu*     4.0  mu    -3.7  n 40   vs off: +y1.5 -4(40)
+  fp         mu*     2.8  mu    +0.7  n 40   vs 0: 0.002 +2(14)  0.005 -1(6)
+  death      mu*     2.0  mu    -1.5  n 40   vs off: t250 -2(40)
+  pause      mu*     1.6  mu    -1.3  n 40   vs off: light -1(40)
+  obstacles  mu*     1.4  mu    -0.3  n 40   vs none: both -1(18)  trees2 +0(13)
+
+== M: inflate: ticks to proof, x factor per step (mean |effect| / oriented mean)
+  edge 1.84/1.84  comms 1.83/1.83  sight 1.71/0.59  map 1.60/1.16  turn 1.48/1.48  drift 1.43/1.06  sensor 1.43/1.41  death 1.29/1.28  fp 1.28/1.23  hard 1.23/1.21  obstacles 1.21/0.90  wind 1.15/1.11  pause 1.09/1.07
+== M: inflate: IARC score@1200 effects by factor (mu* / mu, mu oriented from the first level onwards)
+  comms      mu*    10.8  mu   -10.0  n 40   vs ideal: p10 -20(12)  p5 -14(12)
+  edge       mu*     9.8  mu    -8.6  n 40   vs 1: 0.6 -9(40)
+  sight      mu*     8.1  mu    +7.0  n 40   vs 1: 2 +7(40)
+  map        mu*     7.4  mu    +4.1  n 40   vs uniform: lines +0(11)  ramp -0(13)
+  turn       mu*     7.0  mu    -6.9  n 40   vs 0: 3 -7(40)
+  sensor     mu*     6.1  mu    -5.2  n 40   vs cheap: 2pass -1(18)  slow -9(13)
+  obstacles  mu*     4.5  mu    -1.5  n 40   vs none: both -4(18)  trees2 +1(13)
+  wind       mu*     4.4  mu    -3.4  n 40   vs off: +y1.5 -3(40)
+  hard       mu*     4.3  mu    -3.2  n 40   vs 0: 0.15 -3(40)
+  drift      mu*     4.0  mu    -1.9  n 40   vs 0: ou0.5 -14(1)  ou0.5+m1 +0(1)  rtk1 +0(1)  rtk2 -2(3)  rtk2+m1 -3(1)
+  death      mu*     3.2  mu    -2.7  n 40   vs off: t250 -3(40)
+  fp         mu*     2.9  mu    -1.6  n 40   vs 0: 0.002 -1(14)  0.005 -2(6)
+  pause      mu*     1.5  mu    -0.7  n 40   vs off: light -1(40)
+
+== M: cuthunt: ticks to proof, x factor per step (mean |effect| / oriented mean)
+  edge 1.97/1.97  map 1.71/1.17  comms 1.46/1.45  drift 1.43/1.04  sight 1.43/0.70  fp 1.37/1.33  turn 1.35/1.33  sensor 1.35/1.29  obstacles 1.23/0.89  wind 1.22/1.19  hard 1.20/1.17  death 1.17/1.12  pause 1.12/1.07
+== M: cuthunt: IARC score@1200 effects by factor (mu* / mu, mu oriented from the first level onwards)
+  edge       mu*    14.1  mu   -14.1  n 40   vs 1: 0.6 -14(40)
+  sensor     mu*     9.9  mu    -9.2  n 40   vs cheap: 2pass -2(18)  slow -19(13)
+  map        mu*     7.5  mu    +4.1  n 40   vs uniform: lines -3(11)  ramp -1(13)
+  drift      mu*     6.1  mu    -4.5  n 40   vs 0: ou0.5 +4(1)  ou0.5+m1 -12(1)  rtk1 +0(1)  rtk2 -14(3)  rtk2+m1 -0(1)
+  comms      mu*     6.0  mu    -5.5  n 40   vs ideal: p10 -7(12)  p5 -8(12)
+  wind       mu*     5.7  mu    -5.6  n 40   vs off: +y1.5 -6(40)
+  fp         mu*     5.5  mu    -3.5  n 40   vs 0: 0.002 -5(14)  0.005 -7(6)
+  turn       mu*     4.5  mu    -4.2  n 40   vs 0: 3 -4(40)
+  sight      mu*     4.5  mu    +3.6  n 40   vs 1: 2 +4(40)
+  hard       mu*     3.6  mu    -3.0  n 40   vs 0: 0.15 -3(40)
+  pause      mu*     3.3  mu    -1.3  n 40   vs off: light -1(40)
+  obstacles  mu*     3.1  mu    -1.0  n 40   vs none: both -2(18)  trees2 +0(13)
+  death      mu*     2.7  mu    -1.4  n 40   vs off: t250 -1(40)
+
+== M: prunesweep: ticks to proof, x factor per step (mean |effect| / oriented mean)
+  edge 3.30/3.30  sensor 1.76/0.87  sight 1.69/0.59  comms 1.36/1.35  fp 1.35/1.33  death 1.34/1.34  turn 1.34/1.34  wind 1.29/1.29  hard 1.27/1.26  drift 1.27/1.05  obstacles 1.22/0.94  map 1.20/1.03  pause 1.09/1.07
+== M: prunesweep: IARC score@1200 effects by factor (mu* / mu, mu oriented from the first level onwards)
+  edge       mu*    18.9  mu   -18.9  n 40   vs 1: 0.6 -19(40)
+  sensor     mu*     9.8  mu    -9.0  n 40   vs cheap: 2pass -3(18)  slow -16(13)
+  map        mu*     6.3  mu    +2.8  n 40   vs uniform: lines -4(11)  ramp -2(13)
+  drift      mu*     6.3  mu    -5.4  n 40   vs 0: ou0.5 +0(1)  ou0.5+m1 -19(1)  rtk1 +0(1)  rtk2 -11(3)  rtk2+m1 -27(1)
+  comms      mu*     6.2  mu    -5.9  n 40   vs ideal: p10 -12(12)  p5 -5(12)
+  sight      mu*     6.2  mu    +5.3  n 40   vs 1: 2 +5(40)
+  hard       mu*     5.3  mu    -5.1  n 40   vs 0: 0.15 -5(40)
+  wind       mu*     5.1  mu    -5.0  n 40   vs off: +y1.5 -5(40)
+  death      mu*     4.2  mu    -4.1  n 40   vs off: t250 -4(40)
+  fp         mu*     3.9  mu    -2.2  n 40   vs 0: 0.002 -3(14)  0.005 -5(6)
+  turn       mu*     3.2  mu    -3.0  n 40   vs 0: 3 -3(40)
+  pause      mu*     1.7  mu    -1.4  n 40   vs off: light -1(40)
+  obstacles  mu*     1.5  mu    -0.4  n 40   vs none: both -1(18)  trees2 +0(13)
+
+== M: inflate-q: ticks to proof, x factor per step (mean |effect| / oriented mean)
+  edge 1.87/1.87  turn 1.71/1.71  sight 1.49/0.67  map 1.43/1.18  sensor 1.42/1.38  drift 1.37/1.13  fp 1.33/1.28  wind 1.25/1.23  death 1.22/1.21  hard 1.21/1.19  obstacles 1.17/0.95  comms 1.13/1.08  pause 1.12/1.04
+== M: inflate-q: IARC score@1200 effects by factor (mu* / mu, mu oriented from the first level onwards)
+  edge       mu*    15.5  mu   -15.5  n 40   vs 1: 0.6 -15(40)
+  sensor     mu*     9.9  mu    -9.1  n 40   vs cheap: 2pass -2(18)  slow -19(13)
+  drift      mu*     8.1  mu    -6.5  n 40   vs 0: ou0.5 +0(1)  ou0.5+m1 -9(1)  rtk1 +0(1)  rtk2 -12(3)  rtk2+m1 -27(1)
+  sight      mu*     8.1  mu    +7.7  n 40   vs 1: 2 +8(40)
+  map        mu*     7.2  mu    +1.8  n 40   vs uniform: lines -5(11)  ramp -0(13)
+  turn       mu*     7.0  mu    -6.7  n 40   vs 0: 3 -7(40)
+  fp         mu*     5.6  mu    -3.6  n 40   vs 0: 0.002 -2(14)  0.005 -13(6)
+  death      mu*     5.2  mu    -4.7  n 40   vs off: t250 -5(40)
+  wind       mu*     4.9  mu    -4.2  n 40   vs off: +y1.5 -4(40)
+  hard       mu*     4.8  mu    -4.4  n 40   vs 0: 0.15 -4(40)
+  comms      mu*     3.6  mu    -0.6  n 40   vs ideal: p10 -2(12)  p5 +1(12)
+  obstacles  mu*     3.0  mu    -2.0  n 40   vs none: both -4(18)  trees2 +0(13)
+  pause      mu*     2.8  mu    -2.1  n 40   vs off: light -2(40)
+
+== M: cuthunt-q: ticks to proof, x factor per step (mean |effect| / oriented mean)
+  edge 2.05/2.05  map 1.73/1.22  drift 1.53/1.09  sensor 1.43/1.37  sight 1.43/0.70  fp 1.40/1.38  turn 1.37/1.36  wind 1.28/1.23  obstacles 1.28/0.89  comms 1.25/1.24  hard 1.23/1.20  death 1.19/1.15  pause 1.13/1.09
+== M: cuthunt-q: IARC score@1200 effects by factor (mu* / mu, mu oriented from the first level onwards)
+  edge       mu*    15.2  mu   -15.2  n 40   vs 1: 0.6 -15(40)
+  sensor     mu*     7.9  mu    -7.2  n 40   vs cheap: 2pass -1(18)  slow -11(13)
+  map        mu*     5.7  mu    +2.2  n 40   vs uniform: lines -2(11)  ramp -0(13)
+  wind       mu*     5.4  mu    -5.1  n 40   vs off: +y1.5 -5(40)
+  comms      mu*     5.3  mu    -4.8  n 40   vs ideal: p10 -7(12)  p5 -6(12)
+  fp         mu*     5.0  mu    -3.3  n 40   vs 0: 0.002 -4(14)  0.005 -13(6)
+  drift      mu*     4.4  mu    -3.8  n 40   vs 0: ou0.5 +0(1)  ou0.5+m1 -11(1)  rtk1 +0(1)  rtk2 -8(3)  rtk2+m1 -5(1)
+  sight      mu*     4.4  mu    +1.9  n 40   vs 1: 2 +2(40)
+  death      mu*     3.4  mu    -1.6  n 40   vs off: t250 -2(40)
+  hard       mu*     3.3  mu    -2.6  n 40   vs 0: 0.15 -3(40)
+  turn       mu*     2.9  mu    -2.0  n 40   vs 0: 3 -2(40)
+  pause      mu*     2.8  mu    -1.2  n 40   vs off: light -1(40)
+  obstacles  mu*     2.5  mu    -2.2  n 40   vs none: both -4(18)  trees2 -1(13)
+
+== Q: mean IARC score@1200 by QUEUE x FALLBACK (rows) and comms level (columns)
+  inflate / cheap:   none     p3     p5    p10    p20
+    Q1F0           148      -      -      -      -
+    Q1F4             -      -      -      -      -
+    Q1F8             -      -      -      -      -
+    Q1F12            -      -    166      -      -
+    Q2F0             -    103      -      -      -
+    Q2F4             -      -      -      -      -
+    Q2F8             -      -      -      -      -
+    Q2F12            -      -      -      -      -
+    Q4F0             -      -      -      -      -
+    Q4F4             -      -      -    132      -
+    Q4F8             -      -      -      -      -
+    Q4F12          192    151      -      -      -
+    Q6F0             -      -      -      -      -
+    Q6F4             -      -      -      -      -
+    Q6F8             -      -      -      -      -
+    Q6F12            -      -      -      -      -
+    Q8F0             -      -      -      -      -
+    Q8F4             -      -      -      -    122
+    Q8F8             -    132      -      -    128
+    Q8F12            -      -      -      -      -
+  inflate / 2pass:   none     p3     p5    p10    p20
+    Q1F0           183      -      0      -      -
+    Q1F4             -      -      -      -      -
+    Q1F8             -      -      -      -      -
+    Q1F12            -      -      -      -      -
+    Q2F0             -      -      -      -      -
+    Q2F4             -    160      -     47      0
+    Q2F8           113      -      -      -      -
+    Q2F12            -      -      -      -      -
+    Q4F0             -      -      -      -      -
+    Q4F4             -      -      -     54      -
+    Q4F8             -      -      -      -      -
+    Q4F12            -      -      -      -      -
+    Q6F0             -      -      -      -      -
+    Q6F4             -      -      -      -      -
+    Q6F8             -      -      -      -      -
+    Q6F12            -      -      -      -      -
+    Q8F0             -      -    113      -      -
+    Q8F4             -    165      -      -      -
+    Q8F8             -      -      -      -      -
+    Q8F12            -      -      -      -      -
+  cuthunt / cheap:   none     p3     p5    p10    p20
+    Q1F0             -      -      -      -      -
+    Q1F4             -      -      -      -      -
+    Q1F8             -    110      -      -      -
+    Q1F12            -      -      -      -      -
+    Q2F0             -      -      -      -      -
+    Q2F4             -      -      -      -      -
+    Q2F8             -    122      -      -      -
+    Q2F12            -      -      -      -      -
+    Q4F0             -      -     95    114      -
+    Q4F4             -      -    198    117      -
+    Q4F8             -      -      -      -      -
+    Q4F12            -      -      -      -      -
+    Q6F0             -      -      -      -      -
+    Q6F4             -      -      -      -      -
+    Q6F8             -      -      -      -      -
+    Q6F12            -      -      -      -      -
+    Q8F0             -      -      -      -      -
+    Q8F4             -      -      -      -      -
+    Q8F8             -      -      -      -      -
+    Q8F12            -      -      -      -      -
+  cuthunt / 2pass:   none     p3     p5    p10    p20
+    Q1F0           144      -      -      -      -
+    Q1F4             -      -      -      -      -
+    Q1F8             -      -      -      -      -
+    Q1F12            -     85      -      -      -
+    Q2F0             -      -      -     56      -
+    Q2F4             -      -      -      -      -
+    Q2F8             -     91     78      -      -
+    Q2F12            -      -      -     83      -
+    Q4F0             -      -      -      -      -
+    Q4F4             -      -    101      -      -
+    Q4F8             -      -      -      -      -
+    Q4F12            -      -      -      -      -
+    Q6F0             -      -     85     57     58
+    Q6F4             -      -      -     49      -
+    Q6F8             -      -      -      -      -
+    Q6F12            -    105      -      -      -
+    Q8F0             -      -      -     56      -
+    Q8F4            85      -      -      -      -
+    Q8F8             -      -      -      -      -
+    Q8F12            -      -      -     57     54
+
+== S: mean / worst ratio to the per-map best, worlds won
+
+== ST: mean / worst ratio to the per-map best, worlds won
