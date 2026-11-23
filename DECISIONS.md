@@ -212,3 +212,32 @@ Goal: remove every confounder between this sim and the Claude artifact, so we ca
 - Bad-loss worlds with 100 seeds: prunesweep's worst world is 1.76x the best; Inflate's 4.07x, bous's 3.69x.
 - Combined with suite3 (Inflate collapses under limited comms and turn cost, which the 2027 rules make likely),
   prunesweep is the robust default; switch to Inflate only if comms are fast and turns cheap and the sensor needs 2+ passes.
+
+## Hang fixes for combined feature groups (2026-11-22)
+
+Root causes of the "no answer after 20000 ticks" runs (item 1 of docs/next-plan.md), all fixed in the planners or sim:
+- Leg ending on a parked drone (cuthunt with fp + hard regions; the combined comms/obstacles/detect runs): the old fix
+  (legs stop short of other drones) was gated on passesNeeded > 1, but a belief, drift or late readings (comms) also
+  leave a flown cell unsettled. Now gated on `BasePlanner.rereads` (passes > 1, belief, drift or comms link).
+- Detour oscillation (sweepband with fp + hard): a drone blocked by parked drones took the first step of a BFS detour,
+  then the greedy step led straight back. `keep_detour` keeps it on the detour while the cell that blocked it is still held
+  and the greedy step would undo its last move.
+- Head-on sidestep in step (cuthunt with wind): two drones meeting head-on sidestepped in the same tick to the same side and
+  stepped back, forever; the index stagger broke ties only while both counted waiting from the same tick, and a slow step
+  into the wind (charging ticks don't count as waiting) undid it. `leaving()`: a drone whose blocker has just been routed out
+  of its cell this tick waits for it instead of sidestepping.
+- Bous with a belief re-flew the whole field (~1500 ticks per sweep on 40 x 150) to settle a few slow cells (a hard-region
+  cell read at the footprint edge gains ~0.4 log-odds per clean reading, needs ~16). It now mops up the last uncertain
+  cells (under MOP_SHARE = 2% of the field) one at a time, as it already did with obstacles. Still ~12000 ticks on those
+  worlds: the sensor model, not the planner, sets that. With obstacles too, lanes detour round them the same way on every
+  re-sweep (step_round_obstacles keeps to the bigger gap, so a lane blocked at one cell is flown a column over to its end),
+  so some cells were never or rarely read again: bous now first visits cells no sweep has read, and mops up once a drone's
+  last sweep settled under 10% of the uncertain cells.
+- Comms: the Pilot (drone side) ignored minSep; the planner's proxies never saw `stuck` / `paused`, so the release rule never
+  fired (reports now carry them); a drone death indexed `sim.drones` by drone index and left the dead drone's proxy in the
+  planner's list (Link.drone_died now removes it and hands its work back).
+- minSep + obstacles: a parked drone whose spacing zone holds a waiting drone in a narrow gap now makes way (make_way).
+Defaults (no feature groups) bit-identical: regress.py 48/48, plus all 6 algorithms x perfect/artifact x 3 seeds 36/36.
+Stress test (6 algorithms x perfect/artifact x 5 seeds, height 75, BEST_SETTINGS) on all four groups at once, comms + death
+at tick 200, obstacles + detect, comms + detect: 240/240 finished with 0 rule problems. Slowest: sweepband with all four
+groups 18138 ticks (perfect sensing), bous with comms + detect 11271.
