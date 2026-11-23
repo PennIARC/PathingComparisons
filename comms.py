@@ -143,6 +143,16 @@ class Pilot(BasePlanner):
         self.pos[i] = 0
         drone.new_pass()  # a fresh order is a fresh pass, as when a planner hands out a leg
 
+    def reached(self, drone, point):
+        """BasePlanner.reached, and also a waypoint that known obstacles wall off from the drone: a leg planned before
+        the obstacle was seen can end inside a tree whose rim is now known but whose middle is out of obstacle sight,
+        so the drone could never get there (it would hover and never report its order finished). Known obstacles only
+        grow, so such a cell stays walled off. Not while the believed position is itself on an obstacle (drift)."""
+        if super().reached(drone, point):
+            return True
+        noFly = self.grid.noFly
+        return bool(noFly) and drone.position not in noFly and not math.isfinite(self.steps(drone.position, point))
+
     def drive(self, scanSlow):
         for drone in self.drones:
             i = drone.index
