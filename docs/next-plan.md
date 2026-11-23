@@ -35,3 +35,10 @@ rows) and a combined hang test of all groups, then stages suite4 (Morris + more 
   `python3 ospool/stage.py btb-suite4-v1 <tasks.jsonl.gz> <jobs>` and hand the user the submit commands
   (one code block per step, no prose between commands).
 - All OSPool results so far are pulled; OSPoolTesting is a git repo (commit c2e94b7).
+
+## Status (2026-11-22, 21:45 CST)
+- A (hangs, 0d5ecb9), C (Inflate QUEUE/FALLBACK, 34502d6) and B (drift model: driftSteer belief, driftMode rtk,
+  candidates; eb3fa53) merged. Regression 48/48, stress 240/240 (main) and 420 (drift combos) with 0 hangs.
+- Drift result: candidates no better than no fix; margin 1 helps only under faulty RTK; always-on drift >= 1 has no fix.
+- btb-suite4-v1 staged (1,889 jobs, 68,000 runs: M 16,800 incl. queued variants and new drift levels, Q 8,000,
+  S/ST 21,600 each). Local smoke of 10 tasks via runner with staged modules only: 10/10, ~17 s/run on E-cores.
