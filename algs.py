@@ -1214,6 +1214,13 @@ class Sweeps:
         if not others:
             return
         heir = min(others, key=lambda d: (d.paused, self.steps(d.position, drone.position), d.index))
+        if points and self.drift and (self.grid.noFly or self.belief) and self.waypoints.get(heir.index):
+            # drift with mop-up (bous): pauses passed whole sweep lists back and forth between drones that stalled in
+            # turn, each handover appending to a list that already held work, until one drone held ~1000 waypoints of
+            # repeated sweeps and the rest re-swept on their own. The proof goes by readings, and mop_up sends drones
+            # to whatever is left unread, so the rest of the stalled drone's sweep is dropped when the heir is busy.
+            self.waypoints[drone.index] = []
+            points = None
         if points:
             (ex, ey), scan = points[0]
             x, y = drone.position
@@ -1257,6 +1264,7 @@ class Boustrophedon(Sweeps, BasePlanner):
     """
 
     MOP_SHARE = 0.02  # belief: once fewer than this share of the field's cells are still uncertain, drones mop up instead of re-sweeping
+    LINK_CHAIN = 8    # drift + limited comms: cells per one-at-a-time visit order (see chain())
 
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)
@@ -1293,7 +1301,10 @@ class Boustrophedon(Sweeps, BasePlanner):
             points = self.waypoints[drone.index]
             while points and self.reached(drone, points[0][0]):
                 points.pop(0)
-            if points:
+            if points or (self.drift and self.stalled(drone)):
+                # a stalled drone gets no new work: fly_sweeps would hand it straight on to another drone, every tick
+                # while it stays stalled (with limited comms its reported `stuck` is stale between reports), and two
+                # drones stalling in turn passed ever-growing sweep lists back and forth, so nobody ever mopped up
                 continue
             count = self.sweepCount.get(drone.index, 1)
             if not self.mopping.get(drone.index):
@@ -1304,6 +1315,11 @@ class Boustrophedon(Sweeps, BasePlanner):
                 if self.belief and unread.any():
                     # cells no sweep has read (its lanes detoured round an obstacle, and re-sweeps detour the same way): visit them
                     taken = {self.waypoints[d.index][0][0] for d in self.drones if d is not drone and self.waypoints[d.index]}
+                    if self.chain() > 1:
+                        targets = self.unread_chain(drone, unread.copy())
+                        if targets:
+                            points += [(c, True) for c in targets]
+                            continue
                     target = self.nearest_unread(drone, taken, unread.copy())
                     if target:
                         points.append((target, True))
@@ -1318,6 +1334,11 @@ class Boustrophedon(Sweeps, BasePlanner):
                     points += self.sweep(drone)
                     continue
             self.mopping[drone.index] = True
+            if self.chain() > 1:
+                targets = self.unread_chain(drone, (self.looks_mask() < self.passesNeeded) & ~self.mine_mask())
+                if targets:
+                    points += [(c, True) for c in targets]
+                    continue
             taken = {self.waypoints[d.index][0][0] for d in self.drones if d is not drone and self.waypoints[d.index]}
             target = self.nearest_unread(drone, taken)
             if target is None and self.looks(drone.position) < self.passesNeeded and drone.position not in self.mines:
@@ -1326,6 +1347,34 @@ class Boustrophedon(Sweeps, BasePlanner):
                                if self.flyable(c) and c not in taken and all(d.position != c for d in self.drones)), None)
             if target:
                 points.append((target, True))
+
+    def chain(self):
+        """Cells per one-at-a-time visit order. Drift with limited comms: drifted lanes leave cells scattered over the
+        whole field unread, and one cell per order cost a report-and-order round trip each (drones sat idle most of
+        the time and runs passed 20000 ticks), so an order holds a chain of LINK_CHAIN cells. Else 1 (as before)."""
+        return self.LINK_CHAIN if self.linked and self.drift else 1
+
+    def unread_chain(self, drone, want):
+        """Up to chain() cells of the mask `want` (not held in another drone's order), each the nearest by flight to
+        the one before, starting from the drone; a cell the drone's footprint will cover at a chosen one is skipped."""
+        r = self.sight
+        for d in self.drones:
+            if d is not drone:
+                for (x, y), _ in self.waypoints.get(d.index) or []:
+                    want[y, x] = False
+        x, y = drone.position
+        want[y, x] = False
+        out, pos = [], drone.position
+        for _ in range(self.chain()):
+            field = np.where(want, self.flight_field(pos), np.inf)
+            i = int(field.argmin())
+            y, x = divmod(i, self.grid.width)
+            if not np.isfinite(field[y, x]):
+                break
+            out.append((x, y))
+            want[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1] = False
+            pos = (x, y)
+        return out
 
     def nearest_unread(self, drone, taken, want=None):
         """Nearest cell (by flight) with fewer than passesNeeded readings, not a known mine or obstacle, nor in `taken`
