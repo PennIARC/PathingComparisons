@@ -44,7 +44,7 @@ import random
 
 from Drones import spawn_drones
 from Grid import Grid, MineSet
-from algs import BasePlanner
+from algs import BasePlanner, cheb
 
 DEFAULTS = {"period": 1, "latency": 0, "loss": 0.0, "drift": 0.0, "driftRho": 0.95, "bias": (0, 0), "margin": 0, "lanePitch": "tile",
             "driftMode": "ou", "rtkRate": 0.005, "rtkLen": 40, "rtkKnown": False, "driftSteer": "true"}
@@ -175,6 +175,12 @@ class Pilot(BasePlanner):
                 around = self.step_around(drone.position, target, self.blocked_cells(drone))
                 if around:
                     drone.route = [around]
+                elif any(cheb(d.position, target) < max(1, self.minSep) and self.parked(d) for d in self.drones if d is not drone):
+                    # the waypoint is held by a parked drone and no way leads next to it (a cluster of parked drones round
+                    # it; with 4-way moves a diagonal neighbour is not "next to"): it counts as reached, else the drone
+                    # swings back and forth for ever and never reports its order finished
+                    self.pos[i] += 1
+                    drone.route = []
 
 
 class Link:
