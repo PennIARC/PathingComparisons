@@ -254,3 +254,59 @@ groups 18138 ticks (perfect sensing), bous with comms + detect 11271.
   - OU drift (always on) with belief steer: no fix misses 7-54 mines per 6 runs. Margin 1 helps at 0.5 (0-4 missed). At 1-2, margin 1 still misses and margin 2 walls off the field (no path in 33-100% of runs). With an always-on error of 1+ cell and a 3x3 footprint, no recording-side fix works: localisation has to improve.
   - Belief steer vs true steer (rtk 1.0) is close; belief steer is slightly worse.
 - Stress test: 420 runs (the 4 standard combos plus 3 belief-steer, rtk and candidates combos, all 6 planners), 0 hangs. The one problem was "declared no path, but one exists" under a margin: margins can wall off a path that exists, which is expected and the same as with margin 2 before.
+
+## Suite4 drift problems: walk crossings and no-answer runs (2026-11-23)
+
+btb-suite4-v1 part M had 3,501 problem runs: 595 paths crossing a walk-blocking obstacle, 1,007 with no answer at
+20,000 ticks, and 1,917 that declared no path when one exists. Almost all of them had drift on.
+- **Walk crossings** (all of them belief detection + drift + obstacles, no comms link). Root cause: in
+  `Detector.sense` (belief mode) a drifted clean reading recorded on a known obstacle cell lowered that cell's
+  log-odds and dropped it from the mines. The declared path could then cross a trunk or clutter. The same bug left
+  canopy cells un-mined: their ground can never be read, so the planner waited on them for ever. That was most of the
+  obstacles "both" no-answer hot spot. Fix: with an offset, readings recorded on `liveMap.noFly` are skipped. Without
+  drift the recorded cell is the true one, which was already skipped.
+  - Re-runs: 60 walk tasks, 0 crossings and 0 hangs (1 "declared no path" with margin 1). Before: 60/60 crossed.
+  - The same fix cleared the non-bous death group (60/60 re-runs finish) and the obstacle/queued group (65/66).
+- **Bous under drift** (drift only, `self.drift`):
+  - Problem: pauses plus the release rule passed sweep lists back and forth. A stalled drone handed its sweep to the
+    heir, then mop_up gave it new work at once (with a link its reported `stuck` stays stale until the next report),
+    and it handed that on too. One drone ended up holding about 1,000 waypoints of repeated sweeps, and mop-up never
+    started. Fix: a stalled drone gets no mop-up work, and its leftover sweep is dropped (not appended) when the heir
+    already has work. Mop-up goes by readings, so nothing is lost.
+  - Problem: with a link, drifted lanes leave unread cells all over the field. Each one-at-a-time visit cost a
+    report-and-order round trip. Fix: drift + link orders chain `LINK_CHAIN` = 8 cells.
+  - Result: 5 of 6 traced drift + link bous hangs now finish (7k-16k ticks).
+- **Comms** (helper branch fix-comms, merged):
+  - Readings carry a stamp, so a late report can't undo a newer cell state.
+  - The Pilot treats a waypoint walled off by known obstacles, or boxed in by parked drones, as reached.
+  - Found after the merge: when an order finished, the planner sometimes re-sent the same waypoints (bous mopping up
+    the last cell), and the Link kept the old order id. The Pilot took it as done, and the drone hovered next to
+    that cell for ever (stress comms+detect, bous seed 1). Fix: after `order_done` the next non-empty order gets a
+    new id.
+- **Expected-slow, not hung** (decision: the suite scores at 1,200 ticks, so these are recorded, not fixed):
+  - Bous with belief detection (hard regions, edge hit 0.6, 2 passes, scanSlow 2), often with death, wind or limited
+    comms. In a random 40 of the bous no-answer tasks, 16 still pass 20k. Of 8 of those re-run without drift, 6 still
+    pass 20k. Uncertain cells fall steadily all the way to the cap (e.g. 5,500 at tick 3k, 626 at 18k): bous re-flies
+    the whole field to settle slow belief cells. Under drift, cells next to real mines also swing back and forth as
+    drifted detections land on them.
+  - Prunesweep with OU drift 0.5: 13k-17.6k ticks (9.9k-12.8k without drift).
+  - Inflate with 2-tick scans under always-on drift 1.0 and limited comms.
+- **Default-world livelocks, left for a separate pass** (no drift, obstacles or detection; cuthunt, 2 passes):
+  - 35734 (lines map): drone 0 is boxed in at the bottom edge by idle drones, and with no obstacles `make_way`
+    never runs.
+  - 64707 (QUEUE 1, FALLBACK 12): the last leg starts on a parked drone's cell, and `reached` only counts 4-way
+    neighbours, so the drone sidesteps back and forth for ever.
+  - 61993 (inflate-Q4F4, period 20 / loss 0.5 / latency 5).
+- **"Declared no path" spot-check** (10 tasks, 98% of these runs are on lines maps): every blocking cell is a false
+  mine exactly one cell from a real mine, i.e. a drifted detection filling a 1-3 cell gap, or a margin cell. None
+  were off the field, on an obstacle, on the start cell, or on a drone's own cell. This is expected, not a bug.
+- Checks:
+  - Defaults bit-identical: regress 48/48.
+  - Drift-off feature runs unchanged where there is no link (stress obst+detect 60/60 identical, comms+death 60/60).
+    Comms + detection runs change through the comms fixes only.
+  - Stress, 420 runs: 0 hangs; 1 expected "declared no path" under a margin (beliefrtk cuthunt).
+  - Final re-run of 60 drift no-answer tasks (10 per method, merged branch): 46 finish, 1 declares no path, and
+    13 still pass 20k. Before: 60/60 passed 20k. The 13 are 5 bous (the expected-slow class above) and 8 prunesweep
+    with OU drift 1.0 plus a link (period 5-10, loss 0.3). 3 of those 8 still pass 20k with drift removed, so drift
+    is not the cause. Not yet traced: prunesweep under limited comms with belief detection, slow or stuck (an
+    earlier trace showed drones idle ~40% of ticks waiting for orders).
