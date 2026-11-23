@@ -7,6 +7,7 @@
 M  Morris screening over all real-world factors at once (one-factor-at-a-time trajectories from random worlds,
    common seeds): which factors change each method's IARC score and ticks, and which interact. Needs the
    combination-hang fixes (item 1) merged first.
+Q  Inflate / cuthunt queued legs: QUEUE x FALLBACK across comms levels and both sensors (20 seeds).
 S  the close contests from btb-suite2-v1 (part H worlds) with 100 seeds per world instead of 50, so differences of
    ~5% become visible, plus turn penalty 3 (part T) at the same depth.
 METHODS is filled in after items 3 and 4 merge (the drift fix and Inflate's comms settings join as factors/methods).
@@ -29,6 +30,12 @@ from algs import BEST_SETTINGS  # noqa: E402
 SEC_PER_RUN = 8.0     # measured on OSPool: btb-suite3-v1 20.0 wall h / 8,282 runs, btb-suite2-v1 36.2 h / 19,118 runs
 JOB_SECONDS = 360     # target work per job (overhead is 1-4 min per job, budget 840 s)
 METHODS = {m: (m, BEST_SETTINGS[m]) for m in ("bous", "inflate", "cuthunt", "prunesweep")}
+# queued legs for limited comms (QUEUE/FALLBACK, docs/next-plan.md item 4): Morris part only, where comms vary
+QUEUED = {"inflate-q": ("inflate", {**BEST_SETTINGS["inflate"], "QUEUE": 6, "FALLBACK": 8}),
+          "cuthunt-q": ("cuthunt", {**BEST_SETTINGS["cuthunt"], "QUEUE": 4, "FALLBACK": 4})}
+COMMS_LEVELS = {"none": {}, "p3": {"period": 3, "loss": 0.2, "latency": 1}, "p5": {"period": 5, "loss": 0.3, "latency": 2},
+                "p10": {"period": 10, "loss": 0.3, "latency": 3}, "p20": {"period": 20, "loss": 0.5, "latency": 5}}
+Q_GRID = {"QUEUE": [1, 2, 4, 6, 8], "FALLBACK": [0, 4, 8, 12]}
 SENSORS = {"cheap": {"hitRate": 1.0, "passesNeeded": 1, "scanSlow": 1}, "2pass": {"hitRate": 0.9, "passesNeeded": 2, "scanSlow": 1},
            "slow": {"hitRate": 0.9, "passesNeeded": 2, "scanSlow": 2}}
 FACTORS = {  # factor -> {level name: changes to the world dict}; groups are nested dicts merged per factor
@@ -64,26 +71,26 @@ def world_from(levels):
     return w
 
 
-def make(outDir, trajectories=40, seedsM=5, seedsS=100, rngSeed=41):
+def make(outDir, trajectories=40, seedsM=5, seedsS=100, seedsQ=20, rngSeed=41):
     rng = random.Random(rngSeed)
     names = list(FACTORS)
     tasks, points, steps = [], [], []
 
-    def add(part, w, seed, **extra):
-        for method, (alg, settings) in METHODS.items():
+    def add(part, w, seed, methods=METHODS, **extra):
+        for method, (alg, settings) in methods.items():
             tasks.append({"part": part, "method": method, "alg": alg, "seed": seed, "world": w, "settings": settings, **extra})
 
     for t in range(trajectories):
         current = {k: rng.choice(list(v)) for k, v in FACTORS.items()}
         points.append(dict(current))
         for s in range(seedsM):
-            add("M", world_from(current), 9000 + 100 * t + s, point=len(points) - 1)
+            add("M", world_from(current), 9000 + 100 * t + s, {**METHODS, **QUEUED}, point=len(points) - 1)
         for name in rng.sample(names, len(names)):
             old = current[name]
             current[name] = rng.choice([lv for lv in FACTORS[name] if lv != old])
             points.append(dict(current))
             for s in range(seedsM):
-                add("M", world_from(current), 9000 + 100 * t + s, point=len(points) - 1)
+                add("M", world_from(current), 9000 + 100 * t + s, {**METHODS, **QUEUED}, point=len(points) - 1)
             steps.append({"factor": name, "from": len(points) - 2, "to": len(points) - 1,
                           "levels": [old, current[name]]})
     for values in itertools.product(*H_GRID.values()):
@@ -92,6 +99,14 @@ def make(outDir, trajectories=40, seedsM=5, seedsS=100, rngSeed=41):
             w = {**base_world(), **cell, "turn": turn, "hitRate": 0.9 if cell["passesNeeded"] > 1 else 1.0}
             for s in range(seedsS):
                 add(part, w, 2000 + s, cell=cell)
+    for alg in ("inflate", "cuthunt"):  # part Q: queued-leg settings across comms levels
+        for q, fb in itertools.product(*Q_GRID.values()):
+            qs = {f"{alg}-Q{q}F{fb}": (alg, {**BEST_SETTINGS[alg], "QUEUE": q, "FALLBACK": fb})}
+            for sensor in ("cheap", "2pass"):
+                for level, link in COMMS_LEVELS.items():
+                    w = {**base_world(), **SENSORS[sensor], **({"comms": link} if link else {})}
+                    for s in range(seedsQ):
+                        add("Q", w, 3000 + s, qs, cell={"sensor": sensor, "comms": level, "QUEUE": q, "FALLBACK": fb})
     for i, task in enumerate(tasks):
         task["id"] = i
     rng.shuffle(tasks)
@@ -99,7 +114,7 @@ def make(outDir, trajectories=40, seedsM=5, seedsS=100, rngSeed=41):
     with gzip.open(os.path.join(outDir, "tasks.jsonl.gz"), "wt") as f:
         for task in tasks:
             f.write(json.dumps(task) + "\n")
-    json.dump({"factors": {k: list(v) for k, v in FACTORS.items()}, "points": points, "steps": steps, "methods": list(METHODS)},
+    json.dump({"factors": {k: list(v) for k, v in FACTORS.items()}, "points": points, "steps": steps, "methods": list(METHODS), "methodsM": list(METHODS) + list(QUEUED)},
               open(os.path.join(outDir, "design.json"), "w"))
     counts = collections.Counter(t["part"] for t in tasks)
     print(f"{len(tasks)} runs: " + ", ".join(f"{p} {n}" for p, n in sorted(counts.items())))
@@ -122,7 +137,7 @@ def study(resultsDir, designPath):
     for r in ok:
         if r["part"] == "M":
             byPoint[(r["point"], r["method"])][r["seed"]] = (math.log(r["ticks"]), score(r))
-    for m in design["methods"]:
+    for m in design.get("methodsM", design["methods"]):
         eff = collections.defaultdict(list)
         for st in design["steps"]:
             a, b = byPoint.get((st["from"], m), {}), byPoint.get((st["to"], m), {})
@@ -132,6 +147,19 @@ def study(resultsDir, designPath):
         print(f"\n== M: {m}: IARC score@1200 effects by factor (mu* / mu)")
         for f, es in sorted(eff.items(), key=lambda kv: -statistics.mean(abs(e) for e in kv[1])):
             print(f"  {f:10} mu* {statistics.mean(abs(e) for e in es):7.1f}  mu {statistics.mean(es):+7.1f}  n {len(es)}")
+    q = collections.defaultdict(list)
+    for r in ok:
+        if r["part"] == "Q":
+            c = r["cell"]
+            q[(r["alg"], c["sensor"], c["comms"], c["QUEUE"], c["FALLBACK"])].append(score(r))
+    if q:
+        print("\n== Q: mean IARC score@1200 by QUEUE x FALLBACK (rows) and comms level (columns)")
+        for alg in ("inflate", "cuthunt"):
+            for sensor in ("cheap", "2pass"):
+                print(f"  {alg} / {sensor}: " + " ".join(f"{lv:>6}" for lv in COMMS_LEVELS))
+                for qv, fb in itertools.product(*Q_GRID.values()):
+                    vals = [q.get((alg, sensor, lv, qv, fb)) for lv in COMMS_LEVELS]
+                    print(f"    Q{qv}F{fb:<3}      " + " ".join(f"{statistics.mean(v):6.0f}" if v else "     -" for v in vals))
     for part in ("S", "ST"):
         g = collections.defaultdict(dict)
         for r in ok:
@@ -161,11 +189,12 @@ if __name__ == "__main__":
     m.add_argument("--trajectories", type=int, default=40)
     m.add_argument("--seedsM", type=int, default=5)
     m.add_argument("--seedsS", type=int, default=100)
+    m.add_argument("--seedsQ", type=int, default=20)
     s = sub.add_parser("study")
     s.add_argument("results")
     s.add_argument("design")
     args = parser.parse_args()
     if args.cmd == "make":
-        make(args.out, args.trajectories, args.seedsM, args.seedsS)
+        make(args.out, args.trajectories, args.seedsM, args.seedsS, args.seedsQ)
     else:
         study(args.results, args.design)
