@@ -24,3 +24,14 @@ All OSPool runs so far are pulled and recorded (OSPoolTesting runs/ + runFinding
 ## Order
 A, B, C build in parallel; main merges each, re-runs the regression (scratchpad regress.py vs baseline.json, 48
 rows) and a combined hang test of all groups, then stages suite4 (Morris + more seeds) for OSPool.
+
+## Status (2026-11-22, 16:05 CST)
+- Subagents A (hangs), B (drift fix), C (Inflate under comms) running in worktrees `.claude/worktrees/agent-*`
+  (branches `worktree-agent-*`); each will report regression + test tables and a commit hash.
+- Suite4 draft committed (ospool/suite4.py): 54,400 runs (M 11,200 Morris over 13 real-world factors; S / ST
+  21,600 each: suite2's 54 worlds x 100 seeds at turn 0 and 3), ~121 CPU-h, ~1,209 jobs of ~6 min (8 s/run measured).
+- After merging A/B/C: add the drift fix as a `drift` factor level and Inflate's new comms settings as a method
+  variant in suite4 METHODS / FACTORS, re-run the 48-row regression and a combined hang test, then
+  `python3 ospool/stage.py btb-suite4-v1 <tasks.jsonl.gz> <jobs>` and hand the user the submit commands
+  (one code block per step, no prose between commands).
+- All OSPool results so far are pulled; OSPoolTesting is a git repo (commit c2e94b7).

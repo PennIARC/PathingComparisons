@@ -65,6 +65,7 @@ class Drone:
         self.targets = set()    # this drone's cells still to fly over
         self.route = []         # cell-by-cell steps to the cell it is heading for, next cell first
         self.blockedTicks = 0   # ticks in a row spent waiting behind another drone
+        self.detour = None      # (goal, cell that blocked it, route) of its latest way round another drone (algs.keep_detour)
 
         # Turning, when the sim charges for it
         self.heading = None     # (dx, dy) of the last step; None until the first one

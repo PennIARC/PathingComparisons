@@ -230,6 +230,19 @@ class CutHunt(Inflate):
             if leg:
                 self.take(drone, leg)
 
+    def next_leg(self, drone, exclude):
+        """Queued orders (Inflate's QUEUE / FALLBACK): the next leg as a band drone picks it, hunt cells weighted."""
+        cutOpen = {c for c in self.cutNeed if c not in self.claims} - exclude
+        pool = self.open_cells(drone) - exclude
+        weight = {}
+        if self.CUT_WEIGHT > 0 and cutOpen:
+            pool |= cutOpen
+            weight = dict.fromkeys(cutOpen, self.CUT_WEIGHT)
+        leg = self.weighted_leg(drone, pool, weight) if pool else None
+        if leg is None and cutOpen:
+            leg = self.weighted_leg(drone, cutOpen, {})
+        return leg
+
     def weighted_leg(self, drone, cells, weight):
         """Inflate.best_leg with an explicit cell -> value map (cells not listed are worth 1)."""
         if not cells:
@@ -258,7 +271,7 @@ class CutHunt(Inflate):
             for ux, uy in NEIGHBOURS:
                 x, y = start
                 seen, k, last = set(), 0, 0
-                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.passesNeeded > 1 and (x, y) in occupied):
+                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.rereads and (x, y) in occupied):
                     gain = self.footprint(x, y) & cells - seen - seenOnTrip
                     if (x, y) == here and k == 0:
                         gain = set()

@@ -130,6 +130,7 @@ class Simulation:
         planner.maxClearance, planner.turnPenalty = self.maxClearance, self.turnPenalty
         planner.belief = bool(self.detector and self.detector.belief) or bool(self.spread)  # looks = belief in clean-pass equivalents
         planner.releaseAfter, planner.minSep = self.releaseAfter, self.minSep
+        planner.drift, planner.linked = bool(self.drift), bool(self.link)
         planner.passesNeeded, planner.scanSlow, planner.eightWay, planner.sight = (
             self.sensing[k] for k in ("passesNeeded", "scanSlow", "eightWay", "sight"))
         for name, value in self.algSettings.items():
@@ -469,7 +470,10 @@ class Simulation:
         """The drone lands for good: it leaves the live list, so it no longer occupies a cell, senses or moves."""
         drone.alive, drone.paused, drone.route = False, True, []
         self.drones.remove(drone)  # in place: the planner shares this list
-        self.planner.drone_died(drone)
+        if self.link:  # the planner plans for stand-ins (comms.py): drop the dead drone's
+            self.link.drone_died(drone)
+        else:
+            self.planner.drone_died(drone)
 
     def step(self):
         """Advances the sim by one tick: drones that can move take one step, everyone looks around, then re-plans.

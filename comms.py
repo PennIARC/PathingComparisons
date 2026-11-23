@@ -91,6 +91,10 @@ class Pilot(BasePlanner):
             n = len(held) - len(points)
             if n >= 0 and held[n:] == points:
                 self.pos[i] = max(self.pos[i], n)
+                return
+            # the same order lengthened at its end (planner.appends()): it overlaps the tail of what is held, or follows it
+            j = next((j for j in range(len(held) + 1) if points[:len(held) - j] == held[j:] and len(points) >= len(held) - j))
+            self.orders[i] = (orderId, held[:j] + list(points))
             return
         self.orders[i] = (orderId, list(points))
         self.pos[i] = 0
@@ -112,6 +116,12 @@ class Pilot(BasePlanner):
                 near = max(abs(drone.position[0] - target[0]), abs(drone.position[1] - target[1])) == 1
                 drone.set_scanning(scan is True or (scan == "enter" and near))
             self.step_towards(drone, target)
+            # a step straight back to the cell it just left undoes a sidestep round parked drones (they never move here, so
+            # the drone would swing back and forth for ever): take the first step of the shortest way round them instead
+            if drone.route and len(drone.trail) >= 2 and drone.route[0] == drone.trail[-2]:
+                around = self.step_around(drone.position, target, self.blocked_cells(drone))
+                if around:
+                    drone.route = [around]
 
 
 class Link:
@@ -125,7 +135,9 @@ class Link:
         self.plannerMap = Grid(*sim.size)
         self.plannerMines = MineSet()
         self.proxies = spawn_drones(self.plannerMap, self.plannerMines, {}, sim.numDrones, sim.spawn, sim.sensing["sight"])
+        self.proxyOf = {p.index: p for p in self.proxies}  # drone index -> its stand-in (dead drones' proxies leave self.proxies)
         self.pilot = Pilot(sim.liveMap, sim.drones, sim.sensing["eightWay"])
+        self.pilot.minSep = sim.minSep  # the drones keep their spacing themselves
         for d in sim.drones:
             d.outbox = []
         self.up = []    # (arrival tick, drone index, readings, position, id of the order it holds, finished that order)
@@ -170,8 +182,16 @@ class Link:
             if isMine:
                 self.plannerMines.add((x, y))
             grid.set_cell(x, y, searched=True, isMine=isMine)
-        self.proxies[i].position = position
+        self.proxyOf[i].position = position
         grid.touch()
+
+    def drone_died(self, drone):
+        """The drone landed: its stand-in leaves the planner's drone list (in place, the planner shares it) and the
+        planner hands its work back. Messages already in flight from it still arrive; orders to it are dropped."""
+        proxy = self.proxyOf[drone.index]
+        if proxy in self.proxies:
+            self.proxies.remove(proxy)
+            self.sim.planner.drone_died(proxy)
 
     def _due(self, tick, i):
         return (tick + i) % self.period == 0
@@ -185,11 +205,15 @@ class Link:
 
     def _order(self, i):
         """(order id, waypoints) the planner would send drone i now; the id changes when it is a new job, not just progress."""
-        proxy = self.proxies[i]
+        proxy = self.proxyOf[i]
         points = self.sim.planner.orders(proxy)
         orderId, prev, jobs = self.sent[i]
         if prev is None or proxy.orderCount != jobs or len(points) > len(prev) or prev[len(prev) - len(points):] != points:
-            orderId += 1
+            # a planner that lengthens orders in place (Inflate REFILL): still the same job if the new list picks up
+            # somewhere inside the last one and only adds cells at its end
+            if not (prev and proxy.orderCount == jobs and self.sim.planner.appends()
+                    and any(points[:len(prev) - j] == prev[j:] and len(points) >= len(prev) - j for j in range(len(prev)))):
+                orderId += 1
         self.sent[i] = (orderId, points, proxy.orderCount)
         return orderId, points
 
@@ -211,14 +235,17 @@ class Link:
         for d in sim.drones:
             if self._due(tick, d.index):
                 if not self._lost():
-                    self.up.append((tick + self.latency, d.index, d.outbox, d.position, self.pilot.orders[d.index][0], self.pilot.parked(d)))
+                    self.up.append((tick + self.latency, d.index, d.outbox, d.position, self.pilot.orders[d.index][0], self.pilot.parked(d),
+                                    d.stuck, d.paused))
                     d.outbox = []
         arrived = [m for m in self.up if m[0] <= tick]
         self.up = [m for m in self.up if m[0] > tick]
-        for _, i, readings, position, orderId, finished in arrived:
-            self._apply(i, readings, position)
-            if finished and orderId == self.sent[i][0]:  # it flew the planner's latest order to the end
-                sim.planner.order_done(self.proxies[i])
+        for _, i, readings, position, orderId, finished, stuck, paused in arrived:
+            self._apply(i, readings, position)  # a report sent before the drone died still carries its readings
+            # the drone also reports whether it is pausing or making no progress, so the planner's release rule works
+            self.proxyOf[i].stuck, self.proxyOf[i].paused = stuck, paused
+            if finished and orderId == self.sent[i][0] and self.proxyOf[i] in self.proxies:  # it flew the planner's latest order to the end
+                sim.planner.order_done(self.proxyOf[i])
             self.reports += 1
         sim.planner.plan(tick)
         if sim.planner.done:
@@ -230,6 +257,8 @@ class Link:
                     self.down.append((tick + self.latency, d.index, *order))
         arrived = [m for m in self.down if m[0] <= tick]
         self.down = [m for m in self.down if m[0] > tick]
+        live = {d.index: d for d in sim.drones}  # by index: sim.drones loses a drone that dies
         for _, i, orderId, points in arrived:
-            self.pilot.receive(sim.drones[i], orderId, points)
+            if i in live:
+                self.pilot.receive(live[i], orderId, points)
         self.pilot.drive(sim.sensing["scanSlow"])

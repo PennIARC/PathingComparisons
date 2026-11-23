@@ -53,6 +53,8 @@ class BasePlanner:
         self.belief = False    # detection belief on (Sim.detect): looks are clean-pass equivalents and can drop; set by the sim
         self.mineMargin = 0    # cells added around every recorded mine in the clearance maps (drift fix, comms.py); set by the sim
         self.lanePitch = "tile"  # lane spacing for lane planners: "tile" 2 * sight + 1, "overlap" 2 * sight (drift fix); set by the sim
+        self.drift = False     # position drift on (comms.py): a reading may land on a neighbouring cell; set by the sim
+        self.linked = False    # limited comms (comms.py): readings and positions reach the planner late; set by the sim
 
         self.releaseAfter = 0  # ticks a drone may pause or wait before its work is handed back (0: never); set by the sim
         self.minSep = 1        # Chebyshev distance drones keep apart (1: no shared cell); set by the sim
@@ -84,6 +86,12 @@ class BasePlanner:
         if self.mineMargin and self.mines:  # drift: treat every recorded mine as bigger
             mask = ndimage.binary_dilation(mask, structure=np.ones((3, 3), dtype=bool), iterations=self.mineMargin)
         return mask
+
+    @property
+    def rereads(self):
+        """True if a cell a drone has flown past may still need reading: several passes, a belief that one reading
+        need not settle, readings recorded off by drift, or readings that reach the planner late (limited comms)."""
+        return self.passesNeeded > 1 or self.belief or self.drift or self.linked
 
     def mine_version(self):
         """Changes whenever the known mine set does (a mine found or retracted); its size for a plain set."""
@@ -155,6 +163,10 @@ class BasePlanner:
     def order_done(self, drone):
         """Limited comms: the drone reported it finished its current order, which the planner may not have seen it do."""
         drone.route = []
+
+    def appends(self):
+        """Limited comms: True if the planner may lengthen a drone's order in place (so the link keeps its order id)."""
+        return False
 
     # ---------------- Disturbances: dead, paused and stalled drones (see Sim.DISTURB)
 
@@ -289,19 +301,52 @@ class BasePlanner:
             if around:
                 drone.route = [around]
                 return
-        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER + drone.index:  # staggered, so two stuck drones don't move together
+        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER + drone.index and not self.leaving(options[0][1], drone, occupied):
+            # staggered, so two stuck drones don't move together
             # Stuck behind drones: take the first step of the shortest way round all of them, preferring the right-hand
             # side, so two drones meeting head-on swerve opposite ways (y grows downwards, so right of (mx, my) is (-my, mx))
             mx, my = options[0][1][0] - x, options[0][1][1] - y
             sides = ((-my, mx), (mx, my), (my, -mx), (-mx, -my))  # right, ahead, left, back
             order = sides + tuple((dx, dy) for dx, dy in clearance.DIAGONALS) if self.eightWay else sides
-            around = self.step_around(drone.position, goal, occupied, order)
+            around = self.step_around(drone.position, goal, occupied, order, full=True)
             if around:
-                free = [around]
+                free = [around[0]]
+                drone.detour = (goal, options[0][1], tuple([drone.position] + around))
             else:  # boxed in: keep right
                 free = [(x + sx, y + sy) for sx, sy in (sides[0], sides[2], sides[3])
                         if self.grid.in_bounds(x + sx, y + sy) and (x + sx, y + sy) not in occupied]
         drone.route = [free[0] if free else options[0][1]]
+        self.keep_detour(drone, goal, occupied)
+
+    def leaving(self, cell, drone, occupied):
+        """True if the drone holding `cell` has just been routed out of it (this tick's plan, drones are planned in index
+        order) into a free cell other than `drone`'s. Then `drone` waits for it instead of sidestepping: two drones that
+        meet head-on and sidestep in the same tick to the same side block each other again and step back, forever (the
+        index stagger alone breaks that tie only while both count their waiting from the same tick, which slow steps,
+        e.g. into the wind, can undo)."""
+        blocker = next((d for d in self.drones if d.position == cell and d is not drone), None)
+        if blocker is None or not blocker.route:
+            return False
+        nxt = blocker.route[0]
+        return nxt != drone.position and nxt != cell and nxt not in occupied
+
+    def keep_detour(self, drone, goal, occupied):
+        """A drone that went round a blocking drone by the shortest detour would, one step later, often head straight
+        back into the same spot (the greedy step closes the bigger gap), and then round again, forever. So while the
+        cell that blocked it is still held and the greedy step would undo the last move, it keeps to the detour."""
+        detour = getattr(drone, "detour", None)
+        if not detour:
+            return
+        target, blockedAt, path = detour
+        if target != goal or drone.position not in path or path[-1] == drone.position:
+            drone.detour = None
+            return
+        nxt = path[path.index(drone.position) + 1]
+        back = drone.trail[-2] if len(drone.trail) > 1 else None
+        if drone.route and drone.route[0] == back and blockedAt in occupied and nxt not in occupied:
+            drone.route = [nxt]
+        elif drone.route and drone.route[0] != nxt:
+            drone.detour = None
 
     def step_round_obstacles(self, drone, goal):
         """step_towards once obstacles are known: the first step of a shortest flight round them, then round other drones."""
@@ -326,17 +371,21 @@ class BasePlanner:
         options = [n for _, n in sorted(options)]
         occupied = {d.position for d in self.drones if d is not drone}
         free = [n for n in options if n not in occupied]
-        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER + drone.index:
+        if not free and drone.blockedTicks >= self.SIDESTEP_AFTER + drone.index and not self.leaving(options[0], drone, occupied):
             order = NEIGHBOURS + (tuple(clearance.DIAGONALS) if self.eightWay else ())
-            around = self.step_around(drone.position, goal, occupied, order)
-            free = [around] if around else [(x + dx, y + dy) for dx, dy in NEIGHBOURS
-                                            if self.flyable((x + dx, y + dy)) and (x + dx, y + dy) not in occupied]
+            around = self.step_around(drone.position, goal, occupied, order, full=True)
+            if around:
+                drone.detour = (goal, options[0], tuple([drone.position] + around))
+            free = [around[0]] if around else [(x + dx, y + dy) for dx, dy in NEIGHBOURS
+                                               if self.flyable((x + dx, y + dy)) and (x + dx, y + dy) not in occupied]
         drone.route = [free[0] if free else options[0]]
+        self.keep_detour(drone, goal, occupied)
 
-    def step_around(self, start, goal, occupied, order=NEIGHBOURS):
+    def step_around(self, start, goal, occupied, order=NEIGHBOURS, full=False):
         """First step of the shortest cardinal route from start to goal that avoids `occupied` cells; None if there is none.
 
-        `order` is the order neighbours are tried in, which decides between equally short routes.
+        `order` is the order neighbours are tried in, which decides between equally short routes. `full`: the whole
+        route (start excluded) instead of its first step.
         """
         noFly = self.grid.noFly
         if goal in occupied or goal in noFly:
@@ -346,9 +395,11 @@ class BasePlanner:
         while queue:
             cell = queue.popleft()
             if cell == goal:
+                route = [cell]
                 while cameFrom[cell] != start:
                     cell = cameFrom[cell]
-                return cell
+                    route.append(cell)
+                return route[::-1] if full else cell
             for dx, dy in order:
                 nxt = (cell[0] + dx, cell[1] + dy)
                 if nxt not in cameFrom and nxt not in occupied and self.grid.in_bounds(*nxt):
@@ -400,10 +451,15 @@ class BasePlanner:
 
     def make_way(self):
         """Obstacles: a drone with no route that blocks a waiting drone steps to a free side cell, since the only way
-        past may be a one-cell gap between obstacles (with no obstacles there is always room to go round)."""
+        past may be a one-cell gap between obstacles (with no obstacles there is always room to go round). With
+        minSep > 1 that includes a parked drone whose spacing zone holds the waiting drone back."""
         at = {d.position: d for d in self.drones}
         for drone in self.drones:
             blocker = at.get(drone.route[0]) if drone.route else None
+            if blocker is None and drone.route and self.minSep > 1:  # held back by a parked drone's spacing zone
+                step = drone.route[0]
+                blocker = next((d for d in self.drones if d is not drone and not d.route
+                                and cheb(d.position, step) < self.minSep and cheb(d.position, step) < cheb(d.position, drone.position)), None)
             if blocker is None or blocker is drone or blocker.route or drone.blockedTicks < self.SIDESTEP_AFTER:
                 continue
             bx, by = blocker.position
@@ -475,6 +531,18 @@ class Inflate(BasePlanner):
                "all"  a level only counts as explored once its whole band has passesNeeded passes
                A mine found on a later pass can cut a level already counted as explored; Lexp
                then drops back to the widest level that still connects.
+
+    Limited comms (comms.py): orders get through every few ticks, so a drone that finishes a short
+    leg hovers until the next one arrives. Three settings keep it busy (all off by default):
+    QUEUE      legs per order: after its first leg a drone gets QUEUE - 1 more, each picked
+               greedily from where the one before ends, claiming its cells.
+    REFILL     tops the queue back up to QUEUE legs as the planner learns (from readings) that
+               a queued leg is done, appending to the order instead of replacing it, so the
+               drone never sees its work run out.
+    FALLBACK   unclaimed legs over the drone's own share (see SHARE) appended after its claimed
+               legs: once its claimed work is done the drone keeps scanning its share from what
+               the planner knew when it sent the order, instead of hovering. Another drone may
+               be given the same cells; the planner only counts what reports bring back.
     """
 
     CANDIDATES = 14    # artifact default `candidates`
@@ -489,6 +557,9 @@ class Inflate(BasePlanner):
     SIDE_MODE = "path"
     EXPLORE = "one"
     LEVEL = "bisect"
+    QUEUE = 1
+    REFILL = False
+    FALLBACK = 0
     SETTINGS = {
         "SCORE": ("artifact", "travel"),
         "SHARE": ("greedy", "global", "finish", "slabs", "zones", "blocks", "halves"),
@@ -497,6 +568,9 @@ class Inflate(BasePlanner):
         "SIDE_MODE": ("path", "map"),
         "EXPLORE": ("one", "all"),
         "LEVEL": ("bisect", "top", "bottom"),
+        "QUEUE": (1, 2, 3, 4, 6),
+        "REFILL": (False, True),
+        "FALLBACK": (0, 2, 4, 8),
     }
     # For the visualizer: setting -> (title, what it does, {option: (shown as, what that option does)})
     SETTING_HELP = {
@@ -539,6 +613,23 @@ class Inflate(BasePlanner):
             "top": ("top", "The widest still possible, hoping it holds."),
             "bottom": ("bottom", "One above the widest proven, climbing step by step."),
         }),
+        "QUEUE": ("queue", "Legs sent to a drone in one order. More legs keep it busy when orders get through rarely.", {
+            1: ("1", "One leg at a time, as before."),
+            2: ("2", "Two legs per order, the second picked from where the first ends."),
+            3: ("3", "Three legs per order."),
+            4: ("4", "Four legs per order."),
+            6: ("6", "Six legs per order."),
+        }),
+        "REFILL": ("refill", "Whether the planner tops up a drone's queue as legs finish, instead of waiting for it to run dry.", {
+            False: ("off", "A new order only once the drone has finished or lost all its legs."),
+            True: ("on", "Add a leg to the end of the order each time the reports show one is done."),
+        }),
+        "FALLBACK": ("fallback", "Unclaimed legs over the drone's own share, flown when its claimed legs are done.", {
+            0: ("off", "A drone with no claimed legs left hovers until a new order arrives."),
+            2: ("2", "Two extra legs over its share."),
+            4: ("4", "Four extra legs over its share."),
+            8: ("8", "Eight extra legs over its share."),
+        }),
     }
 
     def __init__(self, grid, drones, mines):
@@ -559,6 +650,12 @@ class Inflate(BasePlanner):
         self.progress = {}    # band cell -> index of the path cell nearest it
         self.halfOf = {}      # "halves": band cell -> drone index
         self.certifying = False  # re-flying the final path's band to passesNeeded (EXPLORE "one")
+        self.legFlags = {}    # QUEUE / FALLBACK: drone index -> scan flag of each cell in legs (see orders())
+        self.queue = {}       # QUEUE / FALLBACK: drone index -> cells claimed by each leg of its order, in flying order
+
+    def queued(self):
+        """True when orders can hold several legs (QUEUE, REFILL or FALLBACK on)."""
+        return self.QUEUE > 1 or self.FALLBACK > 0 or self.REFILL
 
     def assign(self):
         self.decide()
@@ -648,23 +745,42 @@ class Inflate(BasePlanner):
         """A dead drone's claimed cells go back to the pool."""
         self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
         self.legs.pop(drone.index, None)
+        self.legFlags.pop(drone.index, None)
+        self.queue.pop(drone.index, None)
         super().drone_died(drone)
 
     def move_drones(self):
         busy = {i for i in self.claims.values()}
-        needy = []
+        needy, refill = [], []
+        soft = {}  # FALLBACK: drone index -> (legs, flags, queue) of an order with only unclaimed legs left, kept if nothing new turns up
         for drone in self.drones:
             points = self.legs.get(drone.index, [])
             while points and self.reached(drone, points[0]):
                 points.pop(0)
+            flags = self.legFlags.get(drone.index)
+            if flags is not None and len(flags) > len(points):
+                del flags[:len(flags) - len(points)]
             stalled = self.stalled(drone)
             if not points or drone.index not in busy or stalled:  # a stalled drone's claims go back to the pool
+                if points and self.FALLBACK and not stalled:
+                    soft[drone.index] = (points, flags, self.queue.get(drone.index))
                 self.claims = {cell: i for cell, i in self.claims.items() if i != drone.index}
                 self.legs[drone.index] = []
+                self.legFlags.pop(drone.index, None)
+                self.queue.pop(drone.index, None)
                 if not (stalled or drone.paused):  # a pausing drone gets no new work
                     needy.append(drone)
+            elif self.REFILL:
+                refill.append(drone)
         if needy:
             self.hand_out(needy)
+            if self.queued():
+                self.queue_up(needy, soft)
+        for drone in refill:  # top the order back up to QUEUE claimed legs, appending to it
+            records = [r for r in self.queue.get(drone.index, []) if any(self.claims.get(c) == drone.index for c in r)]
+            self.queue[drone.index] = records
+            if len(records) < self.QUEUE:
+                self.extend_order(drone, self.QUEUE - len(records), claim=True)
         for drone in self.drones:  # extend each drone's trip while it is still on its way to its leg
             points = self.legs.get(drone.index)
             if points and self.legStart.get(drone.index) in points:
@@ -673,7 +789,11 @@ class Inflate(BasePlanner):
                     trip.append(drone.position)
         for drone in self.drones:
             points = self.legs.get(drone.index)
-            if self.scanSlow > 1:  # the trip to a leg is blind; the step into the leg's start and the leg itself scan
+            flags = self.legFlags.get(drone.index)
+            if self.scanSlow > 1 and points and flags is not None and len(flags) == len(points):  # a queued order: per-cell flags
+                near = max(abs(drone.position[0] - points[0][0]), abs(drone.position[1] - points[0][1])) == 1
+                drone.set_scanning(flags[0] is True or (flags[0] == "enter" and near))
+            elif self.scanSlow > 1:  # the trip to a leg is blind; the step into the leg's start and the leg itself scan
                 start = self.legStart.get(drone.index)
                 entering = bool(points) and points[0] == start and max(abs(drone.position[0] - start[0]), abs(drone.position[1] - start[1])) == 1
                 drone.set_scanning(bool(points) and (start not in points or entering))
@@ -702,14 +822,23 @@ class Inflate(BasePlanner):
 
     def orders(self, drone):
         points = self.legs.get(drone.index) or []
+        flags = self.legFlags.get(drone.index)
+        if flags is not None and len(flags) == len(points):  # a queued order carries a flag per cell
+            return list(zip(points, flags))
         start = self.legStart.get(drone.index)
         if start not in points:
             return [(cell, True) for cell in points]
         k = points.index(start)
         return [(cell, False if j < k else "enter" if j == k else True) for j, cell in enumerate(points)]
 
+    def appends(self):
+        """True if this planner may lengthen a drone's order in place (REFILL): the comms link then keeps its order id."""
+        return bool(self.REFILL)
+
     def order_done(self, drone):
         self.legs[drone.index] = []
+        self.legFlags.pop(drone.index, None)
+        self.queue.pop(drone.index, None)
 
     def take(self, drone, leg):
         drone.new_pass()  # a fresh leg is a fresh pass, as in the artifact
@@ -722,8 +851,84 @@ class Inflate(BasePlanner):
                 points.append(cell)
         self.legs[drone.index] = points
         self.legStart[drone.index] = leg["start"]
+        if self.queued():
+            self.legFlags[drone.index] = [scan for _, scan in self.orders_of(points, leg["start"])]
+            self.queue[drone.index] = [set(leg["seen"])]
         if leg["start"] != drone.position:
             self.trips[drone.index] = [drone.position]  # a new trip begins; a leg starting here keeps the last one
+
+    @staticmethod
+    def orders_of(points, start):
+        """[(cell, scan)] for one leg's points: blind on the trip, "enter" at the leg's start, scanning along the leg."""
+        if start not in points:
+            return [(cell, True) for cell in points]
+        k = points.index(start)
+        return [(cell, False if j < k else "enter" if j == k else True) for j, cell in enumerate(points)]
+
+    # ---------------- Queued orders (QUEUE, REFILL, FALLBACK)
+
+    def queue_up(self, needy, soft):
+        """After hand_out: each needy drone that got a leg gets QUEUE - 1 more claimed legs, then FALLBACK unclaimed ones.
+        One that got nothing keeps its old unclaimed legs (FALLBACK), or gets fresh unclaimed legs over its share."""
+        for drone in needy:
+            i = drone.index
+            if self.legs.get(i):
+                if i not in self.legFlags:  # "finish" re-matched it onto another drone's leg
+                    self.legFlags[i] = [scan for _, scan in self.orders_of(self.legs[i], self.legStart.get(i))]
+                    self.queue[i] = [{c for c, j in self.claims.items() if j == i}]
+                self.extend_order(drone, self.QUEUE - 1, claim=True)
+                self.extend_order(drone, self.FALLBACK, claim=False)
+            elif i in soft:
+                points, flags, records = soft[i]
+                self.legs[i] = points
+                if flags is not None:
+                    self.legFlags[i] = flags
+                if records is not None:
+                    self.queue[i] = records
+            elif self.FALLBACK and not drone.paused:
+                self.legFlags[i], self.queue[i] = [], []
+                self.extend_order(drone, self.FALLBACK, claim=False)
+                if self.legs.get(i):
+                    drone.new_pass()
+                    drone.orderCount += 1
+                    self.legStart[i] = None
+                else:
+                    self.legFlags.pop(i, None)
+                    self.queue.pop(i, None)
+
+    def next_leg(self, drone, exclude):
+        """The leg a drone would take next over its open cells, leaving out `exclude` (queued orders)."""
+        return self.best_leg(drone, self.open_cells(drone) - exclude)
+
+    def extend_order(self, drone, n, claim):
+        """Appends up to n legs to the drone's order, each picked greedily from where the order so far ends.
+        claim: the legs claim the cells they will see; else they are fallback legs that claim nothing."""
+        if n <= 0:
+            return
+        i = drone.index
+        points = self.legs.setdefault(i, [])
+        flags = self.legFlags.setdefault(i, [scan for _, scan in self.orders_of(points, self.legStart.get(i))])
+        records = self.queue.setdefault(i, [])
+        saved, taken = drone.position, set()
+        try:
+            drone.position = points[-1] if points else saved  # plan from where the drone will be
+            for _ in range(n):
+                leg = self.next_leg(drone, taken)
+                if not leg:
+                    break
+                for cell, scan in ((leg["corner"], False), (leg["start"], "enter"), (leg["end"], True)):
+                    if cell is not None and cell != drone.position and (not points or points[-1] != cell):
+                        points.append(cell)
+                        flags.append(scan)
+                if claim:
+                    for cell in leg["seen"]:
+                        self.claims[cell] = i
+                    records.append(set(leg["seen"]))
+                else:
+                    taken |= leg["seen"]
+                drone.position = leg["end"]
+        finally:
+            drone.position = saved
 
     def open_cells(self, drone):
         """Unclaimed need cells this drone should work on: its share, or everything open if its share is done."""
@@ -869,6 +1074,8 @@ class Inflate(BasePlanner):
         self.legs = {d.index: newLegs.get(d.index, []) for d in self.drones}
         self.legStart = newStarts
         self.claims = newClaims
+        if self.queued():  # queued orders were swapped whole: one record of claims per drone, flags from the leg start
+            self.legFlags, self.queue = {}, {}
 
     # ---------------- Scoring legs
 
@@ -910,9 +1117,9 @@ class Inflate(BasePlanner):
             for ux, uy in NEIGHBOURS:
                 x, y = start
                 seen, k, last = set(), 0, 0
-                # with several passes, a leg stops short of another drone (else a leg ending on a parked drone counts as
-                # flown without a reading and repeats forever); kept off with one pass so old results stay identical
-                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.passesNeeded > 1 and (x, y) in occupied):
+                # when cells may need re-reading, a leg stops short of another drone (else a leg ending on a parked drone
+                # counts as flown without a reading and repeats forever); kept off otherwise so old results stay identical
+                while self.grid.in_bounds(x, y) and (x, y) not in noFly and not (self.rereads and (x, y) in occupied):
                     gain = self.footprint(x, y) & cells - seen - seenOnTrip
                     if (x, y) == here and k == 0:
                         gain = set()  # cells around a drone that hasn't moved can't be read again
@@ -1049,11 +1256,14 @@ class Boustrophedon(Sweeps, BasePlanner):
     pass, a drone that finishes its sweep starts another over the same lanes.
     """
 
+    MOP_SHARE = 0.02  # belief: once fewer than this share of the field's cells are still uncertain, drones mop up instead of re-sweeping
+
     def __init__(self, grid, drones, mines):
         super().__init__(grid, drones, mines)
         self.waypoints = {}
         self.sweepCount = {}  # obstacles: drone index -> sweeps it has started
-        self.mopping = {}     # obstacles: drone index -> True once it visits unread cells one at a time
+        self.mopping = {}     # obstacles / belief: drone index -> True once it visits unread cells one at a time
+        self.sweepStart = {}  # obstacles and belief: drone index -> uncertain cells when it started its latest sweep
 
     def parked(self, drone):
         return not self.waypoints.get(drone.index)
@@ -1065,14 +1275,20 @@ class Boustrophedon(Sweeps, BasePlanner):
     def plan(self, tick=0):
         if self.done or self.check_proven():
             return
-        if self.grid.noFly:
+        mop = bool(self.grid.noFly) or self.belief
+        if mop:
             self.mop_up()
-        # with a belief a cell can lose its certification; with drift every drone can finish with no proof (cells unrecorded)
-        self.fly_sweeps(again=((self.passesNeeded > 1 or self.belief) and not self.grid.noFly) or not any(self.waypoints.values()))
+        # with drift every drone can finish with no proof (cells unrecorded)
+        self.fly_sweeps(again=(self.passesNeeded > 1 and not mop) or not any(self.waypoints.values()))
 
     def mop_up(self):
         """Obstacles: lanes detour round them and can miss cells, so once a drone has flown its passesNeeded sweeps it
-        visits the nearest cell still short of readings, one at a time, until the answer is proven."""
+        visits the nearest cell still short of readings, one at a time, until the answer is proven.
+
+        Belief (Sim.detect): a cell can need many readings (a hard-region cell read at the footprint's edge gains little
+        per reading) or lose its certification, so drones keep re-sweeping while many cells are uncertain, then mop up
+        the last few (MOP_SHARE of the field) instead of re-flying the whole field for them."""
+        uncertain = None
         for drone in self.drones:
             points = self.waypoints[drone.index]
             while points and self.reached(drone, points[0][0]):
@@ -1080,19 +1296,42 @@ class Boustrophedon(Sweeps, BasePlanner):
             if points:
                 continue
             count = self.sweepCount.get(drone.index, 1)
-            if not self.mopping.get(drone.index) and count < self.passesNeeded:
-                self.sweepCount[drone.index] = count + 1
-                points += self.sweep(drone)
-                continue
+            if not self.mopping.get(drone.index):
+                if self.belief and uncertain is None:
+                    mines = self.mine_mask()
+                    uncertain = int(((self.looks_mask() < self.passesNeeded) & ~mines).sum())
+                    unread = ~self.seen_mask() & ~mines
+                if self.belief and unread.any():
+                    # cells no sweep has read (its lanes detoured round an obstacle, and re-sweeps detour the same way): visit them
+                    taken = {self.waypoints[d.index][0][0] for d in self.drones if d is not drone and self.waypoints[d.index]}
+                    target = self.nearest_unread(drone, taken, unread.copy())
+                    if target:
+                        points.append((target, True))
+                        continue
+                many = self.belief and uncertain > self.MOP_SHARE * self.grid.width * self.grid.height
+                if many and self.grid.noFly and uncertain > 0.9 * self.sweepStart.get(drone.index, math.inf):
+                    many = False  # its last sweep settled almost nothing: lanes detour round obstacles the same way every time
+                if count < self.passesNeeded or many:
+                    self.sweepCount[drone.index] = count + 1
+                    if self.belief:
+                        self.sweepStart[drone.index] = uncertain
+                    points += self.sweep(drone)
+                    continue
             self.mopping[drone.index] = True
             taken = {self.waypoints[d.index][0][0] for d in self.drones if d is not drone and self.waypoints[d.index]}
             target = self.nearest_unread(drone, taken)
+            if target is None and self.looks(drone.position) < self.passesNeeded and drone.position not in self.mines:
+                # the last uncertain cell is the one it sits on: step off and back to read it again
+                target = next((c for c in ((drone.position[0] + dx, drone.position[1] + dy) for dx, dy in NEIGHBOURS)
+                               if self.flyable(c) and c not in taken and all(d.position != c for d in self.drones)), None)
             if target:
                 points.append((target, True))
 
-    def nearest_unread(self, drone, taken):
-        """Nearest cell (by flight) with fewer than passesNeeded readings, not a known mine or obstacle, nor in `taken`."""
-        want = (self.looks_mask() < self.passesNeeded) & ~self.mine_mask()
+    def nearest_unread(self, drone, taken, want=None):
+        """Nearest cell (by flight) with fewer than passesNeeded readings, not a known mine or obstacle, nor in `taken`
+        (or the nearest cell of the mask `want`)."""
+        if want is None:
+            want = (self.looks_mask() < self.passesNeeded) & ~self.mine_mask()
         for x, y in taken | {drone.position}:
             want[y, x] = False
         field = np.where(want, self.flight_field(drone.position), np.inf)
