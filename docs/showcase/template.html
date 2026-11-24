@@ -750,10 +750,10 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
   <p class="eyebrow">Chapter 11<span class="sep">/</span>Nov 22, 16:00 to 21:00<span class="sep">/</span>local</p>
   <h2 id="ch-11-title">Can the real-world failures be fixed?</h2>
   <p class="lede">One afternoon went to fixes: the rare hangs, a queued Inflate, and a second drift model.</p>
-  <p><span class="pl term" data-term="queued" style="--c: var(--inflate)">Queued Inflate</span> gives each drone a few legs plus spares, so a slow link no longer stalls it. For drift we tried three fixes. Spreading belief over nearby cells did not help, and neither did tracking candidate mines. A safety <span class="term" data-term="margin">margin</span> around every recorded mine helped in one case.</p>
+  <p><span class="pl term" data-term="queued" style="--c: var(--inflate)">Queued Inflate</span> gives each drone a few legs plus spares, so a slow link no longer stalls it. For drift we tried three fixes. Spreading belief over nearby cells did not help, and neither did tracking candidate mines. A safety <span class="term" data-term="margin">margin</span> around every recorded mine cut the misses, but it only kept a usable path when the drift came in short spells.</p>
   <figure class="card">
     <figcaption>
-      <h3>A 1-cell margin removes missed mines only under faulty RTK</h3>
+      <h3>A 1-cell margin cuts missed mines, but only faulty RTK leaves width to score</h3>
       <p class="sub">Missed mines against score, from no fix to margin 1 to margin 2, by drift size.</p>
     </figcaption>
     <div class="chart" id="chart-ch11-drift"></div>
@@ -911,7 +911,7 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
   <figure class="card">
     <figcaption>
       <h3>Where a job's wall time went</h3>
-      <p class="sub">Queue, transfer and useful work per suite.</p>
+      <p class="sub">Sim time against transfer and start-up time per job, by suite. Queue wait isn't included.</p>
     </figcaption>
     <div class="chart" id="chart-ospool-time"></div>
   </figure>

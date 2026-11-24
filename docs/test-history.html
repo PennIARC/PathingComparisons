@@ -750,10 +750,10 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
   <p class="eyebrow">Chapter 11<span class="sep">/</span>Nov 22, 16:00 to 21:00<span class="sep">/</span>local</p>
   <h2 id="ch-11-title">Can the real-world failures be fixed?</h2>
   <p class="lede">One afternoon went to fixes: the rare hangs, a queued Inflate, and a second drift model.</p>
-  <p><span class="pl term" data-term="queued" style="--c: var(--inflate)">Queued Inflate</span> gives each drone a few legs plus spares, so a slow link no longer stalls it. For drift we tried three fixes. Spreading belief over nearby cells did not help, and neither did tracking candidate mines. A safety <span class="term" data-term="margin">margin</span> around every recorded mine helped in one case.</p>
+  <p><span class="pl term" data-term="queued" style="--c: var(--inflate)">Queued Inflate</span> gives each drone a few legs plus spares, so a slow link no longer stalls it. For drift we tried three fixes. Spreading belief over nearby cells did not help, and neither did tracking candidate mines. A safety <span class="term" data-term="margin">margin</span> around every recorded mine cut the misses, but it only kept a usable path when the drift came in short spells.</p>
   <figure class="card">
     <figcaption>
-      <h3>A 1-cell margin removes missed mines only under faulty RTK</h3>
+      <h3>A 1-cell margin cuts missed mines, but only faulty RTK leaves width to score</h3>
       <p class="sub">Missed mines against score, from no fix to margin 1 to margin 2, by drift size.</p>
     </figcaption>
     <div class="chart" id="chart-ch11-drift"></div>
@@ -911,7 +911,7 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
   <figure class="card">
     <figcaption>
       <h3>Where a job's wall time went</h3>
-      <p class="sub">Queue, transfer and useful work per suite.</p>
+      <p class="sub">Sim time against transfer and start-up time per job, by suite. Queue wait isn't included.</p>
     </figcaption>
     <div class="chart" id="chart-ospool-time"></div>
   </figure>
@@ -2857,7 +2857,9 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
     facets.forEach((F, i) => {
       const g = svg.append('g').attr('transform', `translate(${(i % nc) * (fw + gap)},${Math.floor(i / nc) * fh})`);
       g.append('text').attr('class', 'facet-title').attr('x', 0).attr('y', 12).text(`${F.mp} map · sight ${F.sg}`);
-      slows.forEach((s, ci) => g.append('text').attr('class', 'axis-tick').attr('x', lab + ci * cell + cell / 2).attr('y', top - 6).attr('text-anchor', 'middle').text(`slow ${s}`));
+      const tight = cell < 44;
+      if (tight) g.append('text').attr('class', 'axis-tick').attr('x', lab - 6).attr('y', top - 6).attr('text-anchor', 'end').text('slow');
+      slows.forEach((s, ci) => g.append('text').attr('class', 'axis-tick').attr('x', lab + ci * cell + cell / 2).attr('y', top - 6).attr('text-anchor', 'middle').text(tight ? s : `slow ${s}`));
       passes.forEach((p, ri) => {
         g.append('text').attr('class', 'axis-tick').attr('x', lab - 6).attr('y', top + ri * cell + cell / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(`${p} pass${p === '1' ? '' : 'es'}`);
         slows.forEach((s, ci) => {
@@ -3493,7 +3495,7 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
 .btb-rp-badge.done{color:var(--ink,#222);border-color:currentColor}
 .btb-rp-badge.unsafe{color:var(--miss,#c0262d);border-color:currentColor;white-space:normal;text-align:center;max-width:100%}
 .btb-rp-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-.btb-rp-scrub{position:relative;flex:1 1 220px;min-width:160px;height:30px;display:flex;align-items:center}
+.btb-rp-scrub{position:relative;flex:1 1 220px;min-width:160px;height:30px;margin-top:10px;display:flex;align-items:center}
 .btb-rp-scrub input{width:100%;margin:0;accent-color:var(--accent,#333)}
 .btb-rp-mark{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--muted,#888);pointer-events:none}
 .btb-rp-mark span{position:absolute;top:-14px;left:-2px;font:500 10px/1 var(--font-mono,monospace);color:var(--muted,#666);white-space:nowrap;transform:translateX(-50%)}
@@ -3504,8 +3506,8 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
 .btb-rp-note{font:500 11px/1.3 var(--font-mono,monospace);color:var(--muted,#666)}
 .btb-rp-err{font-size:13px;color:var(--muted,#666);padding:12px;border:1px dashed var(--line,#8884);border-radius:8px}
 .btb-c-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 10px}
-.btb-c-row label{font:500 12px/1 var(--font-mono,monospace);display:flex;gap:8px;align-items:center}
-.btb-c-row input[type=range]{width:180px;accent-color:var(--accent,#333)}
+.btb-c-row label{font:500 12px/1 var(--font-mono,monospace);display:flex;gap:8px;align-items:center;white-space:nowrap}
+.btb-c-row input[type=range]{width:min(180px,40vw);accent-color:var(--accent,#333)}
 .btb-c-pair{display:flex;gap:16px;justify-content:center}
 .btb-c3 svg{display:block;max-width:100%;height:auto;margin:0 auto}
 @media (max-width:520px){.btb-rp-stage,.btb-c-pair{gap:10px}.btb-rp-time{min-width:0}}
@@ -4044,7 +4046,16 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
       root.setAttribute('aria-label', `${rep.title || rep.id} replay. Space plays or pauses, arrow keys step.`);
       this.build();
       root.addEventListener('keydown', (e) => this.key(e));
-      themeListeners.add(() => this.render());
+      themeListeners.add(() => { const n = this.makeLegend(); this.legendEl.replaceWith(n); this.legendEl = n; this.views.forEach((v) => { v.hatch = null; v.paint(true); }); this.render(); });
+    }
+    makeLegend() {
+      const p = pal();
+      return legend([
+        [{ background: p.unknown }, 'unseen'], [{ background: p.read }, 'read, not yet certified'], [{ background: p.cert }, 'certified clear'],
+        [{ background: p.ink }, 'known mine'], [{ background: 'transparent', borderRadius: '50%', borderColor: p.miss, borderWidth: '2px' }, 'missed mine (truth)'],
+        [{ background: 'transparent', borderStyle: 'dashed', borderColor: p.ink }, 'optimal path (truth)'],
+      ].concat(this.rep.tracks.some((t) => (t.layers || []).includes('planner')) ? [[{ background: `repeating-linear-gradient(135deg, ${p.ink} 0 1px, transparent 1px 4px)` }, 'read but not yet reported']] : [])
+        .concat(this.rep.tracks.some((t) => (t.layers || []).includes('truePos')) ? [[{ background: 'transparent', borderRadius: '50%', borderColor: p.ink }, 'true drone position']] : []));
     }
     build() {
       const r = this.root, rep = this.rep;
@@ -4070,19 +4081,17 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
       seg.append(...this.speedBtns);
       this.scrubWrap = el('div', { class: 'btb-rp-scrub' });
       this.scrub = el('input', { type: 'range', min: '0', max: '1', step: '1', value: '0', 'aria-label': 'Tick' });
-      this.scrub.addEventListener('input', () => { this.pause(); this.setT(+this.scrub.value); });
+      this.scrub.addEventListener('input', () => { this.autoplayed = true; this.pause(); this.setT(+this.scrub.value); });
       this.mark = el('div', { class: 'btb-rp-mark' }, el('span', { text: '7 min' }));
       this.scrubWrap.append(this.scrub, this.mark);
       this.timeEl = el('span', { class: 'btb-rp-time', 'aria-live': 'off' });
       ctl.append(this.playBtn, back, fwd, seg, this.scrubWrap, this.timeEl);
       r.append(ctl);
-      const p = pal();
-      r.append(legend([
-        [{ background: p.unknown }, 'unseen'], [{ background: p.read }, 'read, not yet certified'], [{ background: p.cert }, 'certified clear'],
-        [{ background: p.ink }, 'known mine'], [{ background: 'transparent', borderRadius: '50%', borderColor: p.miss, borderWidth: '2px' }, 'missed mine (truth)'],
-        [{ background: 'transparent', borderStyle: 'dashed', borderColor: p.ink }, 'optimal path (truth)'],
-      ].concat(this.rep.tracks.some((t) => (t.layers || []).includes('planner')) ? [[{ background: `repeating-linear-gradient(135deg, ${p.ink} 0 1px, transparent 1px 4px)` }, 'read but not yet reported']] : [])
-        .concat(this.rep.tracks.some((t) => (t.layers || []).includes('truePos')) ? [[{ background: 'transparent', borderRadius: '50%', borderColor: p.ink }, 'true drone position']] : [])));
+      this.legendEl = this.makeLegend();
+      r.append(this.legendEl);
+      // reserve the field height before decoding, so the page doesn't jump
+      const n = this.groups[0].tracks.length, cs = cellSize((r.clientWidth || 600) - 16 * (n - 1), n);
+      this.stage.style.minHeight = (rep.field.h * cs + 34 + 50) + 'px';
       const cap = caption(rep);
       if (cap) r.append(el('p', { class: 'btb-rp-cap', text: cap }));
     }
@@ -4133,14 +4142,15 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
     }
     key(e) {
       if (e.target !== this.root && e.target.tagName === 'INPUT') return;
+      this.autoplayed = true;
       if (e.key === ' ') { e.preventDefault(); this.toggle(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.step(e.shiftKey ? 10 : 1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.step(e.shiftKey ? -10 : -1); }
       else if (e.key === 'Home') { e.preventDefault(); this.setT(0); }
       else if (e.key === 'End') { e.preventDefault(); this.setT(this.maxT); }
     }
-    step(d) { this.pause(); this.setT(this.t + d); }
-    toggle() { if (this.playing) this.pause(); else this.play(); }
+    step(d) { this.autoplayed = true; this.pause(); this.setT(this.t + d); }
+    toggle() { this.autoplayed = true; if (this.playing) this.pause(); else this.play(); }
     play() {
       if (!this.views.length) return;
       if (this.t >= this.maxT) this.setT(0);
@@ -4250,12 +4260,12 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
     const cv = el('canvas', { class: 'btb-rp-cv', role: 'img' });
     const status = el('p', { class: 'btb-rp-note', 'aria-live': 'polite' });
     const verify = el('p', { class: 'btb-rp-note' });
-    const p0 = pal();
-    root.append(row, el('div', { class: 'btb-rp-stage' }, cv), status,
-      legend([[{ background: p0.ink }, 'mine'], [{ background: rgba(p0.ink, 0.25) }, 'too close to a mine or side wall for this k'], [{ background: rgba(p0.planner('inflate'), 0.3) }, 'reachable from the start'], [{ background: p0.planner('inflate') }, 'shortest path at this k']]),
-      verify);
+    const mkLeg = () => { const p0 = pal(); return legend([[{ background: p0.ink }, 'mine'], [{ background: rgba(p0.ink, 0.25) }, 'too close to a mine or side wall for this k'], [{ background: rgba(p0.planner('inflate'), 0.3) }, 'reachable from the start'], [{ background: p0.planner('inflate') }, 'shortest path at this k']]); };
+    let leg = mkLeg();
+    themeListeners.add(() => { const n = mkLeg(); leg.replaceWith(n); leg = n; });
+    root.append(row, el('div', { class: 'btb-rp-stage' }, cv), status, leg, verify);
     let cs = 4;
-    const size = () => { cs = clamp(Math.floor(Math.min(root.clientWidth || 400, 600) / W), 3, 8); if (H * cs > 900) cs = Math.max(3, Math.floor(900 / H)); };
+    const size = () => { cs = clamp(Math.floor((root.clientWidth || 400) / W), 3, 5); };
     const draw = () => {
       const p = pal(), e = state.eight, k = state.k, dist = dists[e];
       const ctx = setupCanvas(cv, W * cs, H * cs);
@@ -4327,9 +4337,10 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
       const mk = (title) => { const cv = el('canvas', { class: 'btb-rp-cv', role: 'img' }); const lab = el('figcaption', { class: 'btb-rp-lab' }); return { cv, lab, fig: el('figure', { class: 'btb-rp-fig' }, [lab, cv]), title }; };
       const A = mk('Unseen counted as clear'), B = mk('Unseen counted as mines');
       const status = el('p', { class: 'btb-rp-note', 'aria-live': 'polite' });
-      const p0 = pal();
-      root.append(row, el('div', { class: 'btb-c-pair' }, [A.fig, B.fig]), status,
-        legend([[{ background: p0.ink }, 'known mine'], [{ background: rgba(p0.ink, 0.55) }, 'unseen, counted as a mine'], [{ background: p0.cert }, 'free'], [{ background: p0.planner(tr.alg) }, 'widest path on this map']]));
+      const mkLeg = () => { const p0 = pal(); return legend([[{ background: p0.ink }, 'known mine'], [{ background: rgba(p0.ink, 0.55) }, 'not certified clear, counted as a mine'], [{ background: p0.cert }, 'free'], [{ background: p0.planner(tr.alg) }, 'widest path on this map']]); };
+      let leg = mkLeg();
+      themeListeners.add(() => { const n = mkLeg(); leg.replaceWith(n); leg = n; });
+      root.append(row, el('div', { class: 'btb-c-pair' }, [A.fig, B.fig]), status, leg);
       const draw = () => {
         const t = +slider.value;
         view.seek(t);
@@ -4377,7 +4388,7 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
     const draw = () => {
       const narrow = (root.clientWidth || 600) < 440;
       const p = pal(), s = 64, gap = 4, ox = 4, oy = 34, gridW = 3 * s + 2 * gap;
-      const w = narrow ? Math.max(gridW, 300) + ox * 2 : ox * 2 + gridW + 270, h = oy + gridW + (narrow ? 140 : 0) + 56;
+      const w = narrow ? 340 : ox * 2 + gridW + 270, h = oy + gridW + (narrow ? 140 : 0) + 56;
       const cells = [];
       for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
         const isC = r === 1 && c === 1, x = ox + c * (s + gap), y = oy + r * (s + gap);
@@ -4388,7 +4399,7 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
       }
       const tx = narrow ? ox : ox + gridW + 24, ty = narrow ? oy + gridW + 4 : oy;
       root.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="A 3 by 3 footprint: one clean reading at the centre certifies a cell; one at the edge is worth ${Math.round(share * 100)}% of that, so the edge needs ${need} readings.">
-<text x="${ox}" y="18" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="${p.text}">One clean reading, as a share of a full certification</text>
+<text x="${ox}" y="18" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="${p.text}">One clean reading, as a share of a certification</text>
 ${cells.join('')}
 <g font-family="JetBrains Mono, monospace" font-size="12" fill="${p.text}">
 <text x="${tx}" y="${ty + 18}">centre: ln((1-1e-6)/0.001) = ${centre.toFixed(2)}</text>
