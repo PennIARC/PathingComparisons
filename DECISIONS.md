@@ -356,3 +356,18 @@ Output in results/ospool/analysis/suite4m-v2.txt. The study now orients mu (late
   - Drift: averages x1.0-1.1, but |effect| x1.3-1.6, so it interacts strongly with the rest. The 9 drift levels mean few steps per level; per-level drift effects aren't reliable from this design.
 - **Recommendation update:** under realistic combined conditions, queued Inflate is the most robust planner (fastest, best tail after cuthunt, near-best score). Prunesweep remains the pick for clean conditions with a turn cost (suite2/suite4 part ST).
 - **Next:** test QUEUE 1-2 + FALLBACK 12 (best in part Q) in the combined worlds, with a drift design that fixes drift levels per arm instead of mixing 9 levels into Morris steps.
+
+## Showcase data corrections (2026-11-23)
+`docs/showcase/build_data.py` recomputes every number on the test-history page from the raw OSPool rows, now fully pulled, with each task id counted once (a job row wins; smoke rows only fill gaps). Full diff: `docs/showcase/check_report.txt`.
+- Why numbers moved:
+  - Smoke jobs re-ran job slices 0-2, and studies that collect rows in lists counted those runs twice: suite-v1 part A, suite3, suite4 part Q. Smoke ticks matched their job rows exactly, so this only re-weighted a few seeds.
+  - Several analyses ran on partial pulls: suite-v1 30,500 of 30,576 rows, suite3 8,282 of 8,320, suite2 19,118 of 19,120, morris-v2 22,070 of 22,239, suite4-v1 67,753 of 67,789, suite4m-v2 17,025 of 17,065.
+- What shifts (old -> new):
+  - suite-v1 winner map: prunesweep 109 -> 108 wins, Inflate 57 -> 58. Bous 4 / sweepband 5 -> 8 / 1: all 8 of these worlds are exact ties (with 1 pass, sweepband's runs equal bous's). The old study split them by row order; ties now go to the first method in the methods list.
+  - suite4m-v2 ranking: 2,760 -> 2,800 world x seed pairs. Fastest counts inflate-q 831 -> 846, cuthunt 383 -> 388, Inflate 625 -> 634, prunesweep 524 -> 530. p90 cuthunt 2.21 -> 2.22, prunesweep 3.82 -> 3.80, bous 5.56 -> 5.54. Geometric means hold at 2 dp (prunesweep is 1.735, on the rounding edge).
+  - suite4m-v2 problems: no answer 218 -> 219, declared no path 1,959 -> 1,965. suite4-v1 part M: no answer 991 (was 1,007 / ~990), problem runs 3,501 -> 3,505. Walk crossings unchanged (595 -> 2).
+  - Limited comms multiplier for Inflate: x1.83 -> x1.84.
+  - suite4 S Inflate worst world 2.44x -> 2.45x. All other S/ST means and wins hold.
+  - suite3: a few cells move by 1-3 score points, e.g. 2-pass baseline Inflate 136 -> 139, cheap death t400 Inflate 158 -> 155. Drift missed mines 2-pass drift 2.0 cuthunt 94 -> 86, cheap drift 1.0 prunesweep 113 -> 119. The headline numbers hold (bous 475 ticks / score 214; reports every 10 ticks: Inflate 14, prunesweep 162).
+  - suite2, the static switch (1.06x / 1.40x), the oracle (1.04x / 1.22x) and part Q's headline rows are unchanged.
+  - Timing: suite3 and suite2 were submitted at 13:41 and 13:51 CST on Nov 22 (HTCondor logs), not at ~02:50 (that is when suite3 was staged). Useful wall hours: 433.7 for the 7 main suites (was ~432); suite-v1 26.6 -> 27.1, suite4-v1 199.3 -> 200.3.

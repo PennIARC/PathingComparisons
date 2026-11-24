@@ -1,0 +1,766 @@
+Showcase data checks (2026-11-23 18:19 CST, data.json from commit 031697e)
+
+PASS   suite2 H inflate mean/worst/wins: expected [1.127, 2.39, 39], got [1.127, 2.391, 39]
+PASS   suite2 H prunesweep mean/worst/wins: expected [1.402, 2.55, 15], got [1.402, 2.548, 15]
+PASS   suite2 H bous mean/worst/wins: expected [2.166, 5.46, 0], got [2.166, 5.456, 0]
+PASS   suite2 H static switch mean/worst: expected [1.057, 1.4], got [1.057, 1.404]
+DRIFT  suite4 S inflate mean/worst/wins: expected [1.13, 2.44, 38], got [1.13, 2.45, 38]
+       why: published from 67,753 of today's 67,789 suite4-v1 rows
+PASS   suite4 ST prunesweep mean/worst/wins: expected [1.224, 2.19, 25], got [1.225, 2.192, 25]
+PASS   suite4 Q inflate cheap Q1F0: expected [181, 111, 56, 10, 0], got [181.3, 110.8, 55.7, 10.2, 0.0]
+PASS   suite4 Q inflate cheap Q1F12: expected [184, 166, 151, 145, 96], got [183.5, 166.3, 151.3, 145.4, 96.1]
+PASS   suite4 Q inflate cheap Q8F12: expected [161, 159, 151, 141, 112], got [160.5, 158.8, 150.6, 141.5, 112.1]
+PASS   suite3 cheap baseline bous ticks/score: expected [475, 214], got [475.0, 213.8]
+PASS   suite3 cheap comms p10 score inflate/prunesweep: expected [14, 162], got [14.0, 162.3]
+DRIFT  suite4m ranking cuthunt geo/p90/fastest: expected [1.48, 2.21, 383], got [1.477, 2.219, 388]
+       why: published from 17,025 rows (2,760 complete world x seed pairs); the full pull has 17,065 rows (2800 pairs)
+DRIFT  suite4m ranking prunesweep geo/p90/fastest: expected [1.74, 3.82, 524], got [1.735, 3.801, 530]
+       why: published from 17,025 rows (2,760 complete world x seed pairs); the full pull has 17,065 rows (2800 pairs)
+DRIFT  suite4m tick multiplier inflate comms: expected 1.83, got 1.836
+       why: published from 17,025 of 17,065 suite4m-v2 rows
+PASS   suite4m tick multiplier bous edge: expected 3.08, got 3.084
+PASS   suite4m tick multiplier prunesweep edge: expected 3.3, got 3.298
+PASS   M problems walk before/after: expected [595, 2], got [595, 2]
+DRIFT  M problems no answer before/after: expected [989, 218], got [991, 219]
+       why: both suites now fully pulled (suite4-v1 67,789 rows, suite4m-v2 17,065); DECISIONS has 1,007 and ~990 for 'before'
+PASS   morris-v1 log bous passesNeeded mu*: expected 1.224, got 1.224
+DRIFT  suite-v1 A wins prunesweep/inflate/cuthunt/(sweepband+bous): expected [109, 57, 41, 9], got [108, 58, 41, 9]
+       why: 8 worlds are exact bous = sweepband ties (1 pass: identical runs), now given to bous by the tie rule (bous 8, sweepband 1); the old study split them by row order (5 / 4). One world moved from prunesweep to inflate with the complete pull (30,576 rows vs 30,500) and smoke rows no longer double-counted
+PASS   ablation -passesNeeded 2.25% bous vs inflate (EXPLORE all): expected [442, 549], got [441.5, 548.9]
+PASS   ablation alg labelling: perfect cols 0=1 and 2=3 (bous/sweepband, EXPLORE all/one): expected [0, 0], got [0.0, 0.0]
+PASS   gapfill G24 2.25% bous / travel/slabs/hold=off: expected [463, 737], got [463.2, 736.5]
+PASS   first bench b_t0 2.25% bous/inflate ticks: expected [511, 830], got [511, 830]
+
+18 PASS, 6 DRIFT (explained, within the drift tolerance), 0 FAIL of 24
+
+== Diff vs published numbers (only values that differ beyond the printed precision)
+Published = results/ospool/analysis/*.txt (AN), DECISIONS.md (DEC), runFindings (RF). Recomputed = data.json.
+compared 4860 values in 24 tables; 692 differ
+  DECISIONS/RF                     compared    47  differ    23
+  morris-v1 mu*                    compared   196  differ     0
+  morris-v1 n                      compared   196  differ     0
+  morris-v2 mu*                    compared   303  differ   115
+  morris-v2 n                      compared   303  differ     0
+  suite-v1 A mean ticks            compared  1080  differ   291
+  suite-v1 A winner                compared   216  differ    10
+  suite-v1 A wins                  compared     5  differ     4
+  suite2 mean ratio                compared    12  differ     0
+  suite2 wins                      compared    12  differ     0
+  suite2 worst ratio               compared    12  differ     0
+  suite3 mean ticks                compared   416  differ    72
+  suite3 missed mines              compared   416  differ    14
+  suite3 proven share              compared   416  differ    17
+  suite3 score1200                 compared   416  differ    45
+  suite4 Q score1200               compared   400  differ    19
+  suite4 mean ratio                compared     8  differ     4
+  suite4 wins                      compared     8  differ     0
+  suite4 worst ratio               compared     8  differ     6
+  suite4-v1 M score mu*            compared    78  differ    14
+  suite4m score mu                 compared    78  differ    17
+  suite4m score mu*                compared    78  differ    16
+  suite4m tick mult oriented       compared    78  differ    12
+  suite4m tick mult |effect|       compared    78  differ    13
+
+table                            key                                                   published  recomputed      diff  source
+DECISIONS/RF                     suite-v1 useful wall h (RF)                                26.6        27.1       0.5  DEC/RF
+DECISIONS/RF                     ranking inflate-q fastest                                   831         846        15  DEC/RF
+DECISIONS/RF                     ranking cuthunt-q fastest                                   291         296         5  DEC/RF
+DECISIONS/RF                     suite4-v1 M no answer (DEC '1,007' / '~990')               1007         991       -16  DEC/RF
+DECISIONS/RF                     ranking pairs                                              2760        2800        40  DEC/RF
+DECISIONS/RF                     ranking inflate fastest                                     625         634         9  DEC/RF
+DECISIONS/RF                     ranking cuthunt fastest                                     383         388         5  DEC/RF
+DECISIONS/RF                     ranking prunesweep fastest                                  524         530         6  DEC/RF
+DECISIONS/RF                     suite3-v1 useful wall h (RF)                               20.0        20.2       0.2  DEC/RF
+DECISIONS/RF                     suite4-v1 useful wall h (RF)                              199.3       200.3       1.0  DEC/RF
+DECISIONS/RF                     ranking prunesweep p90                                     3.82       3.801    -0.019  DEC/RF
+DECISIONS/RF                     suite3-v1 rows (DEC 8,282)                                 8282        8320        38  DEC/RF
+DECISIONS/RF                     suite4m-v2 no answer                                        218         219         1  DEC/RF
+DECISIONS/RF                     ranking cuthunt p90                                        2.21       2.219     0.009  DEC/RF
+DECISIONS/RF                     suite4m-v2 declared no path                                1959        1965         6  DEC/RF
+DECISIONS/RF                     ranking bous p90                                           5.56       5.543    -0.017  DEC/RF
+DECISIONS/RF                     morris-v2 useful wall h (RF)                               35.2        35.3       0.1  DEC/RF
+DECISIONS/RF                     suite4m-v2 rows back (DEC 17,025)                         17025       17065        40  DEC/RF
+DECISIONS/RF                     suite4m-v2 useful wall h (RF)                              93.7        93.9       0.2  DEC/RF
+DECISIONS/RF                     suite4-v1 M problem runs                                   3501        3505         4  DEC/RF
+DECISIONS/RF                     suite4-v1 M declared no path                               1917        1919         2  DEC/RF
+DECISIONS/RF                     suite4-v1 rows back (DEC 67,753)                          67753       67789        36  DEC/RF
+DECISIONS/RF                     suite2-v1 rows (DEC 19,118)                               19118       19120         2  DEC/RF
+morris-v2 mu*                    prunesweep/bous | rate                                    0.069       0.062    -0.007  AN/morris-v2
+morris-v2 mu*                    log prunesweep | rate                                     0.063       0.057    -0.006  AN/morris-v2
+morris-v2 mu*                    blind travel cuthunt | hitRate                            0.027       0.025    -0.002  AN/morris-v2
+morris-v2 mu*                    log bous | cap                                            0.079       0.074    -0.005  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | rate                                 0.079       0.074    -0.005  AN/morris-v2
+morris-v2 mu*                    wasted reads bous | hitRate                               0.017       0.018     0.001  AN/morris-v2
+morris-v2 mu*                    wasted reads cuthunt | spawn                               0.02       0.021     0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | spawn                                       0.081       0.077    -0.004  AN/morris-v2
+morris-v2 mu*                    inflate/bous | cap                                        0.152       0.145    -0.007  AN/morris-v2
+morris-v2 mu*                    blind travel prunesweep | mapKind                         0.023       0.022    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | height                               0.215       0.206    -0.009  AN/morris-v2
+morris-v2 mu*                    wasted reads prunesweep | ps.ASSIGN                       0.024       0.025     0.001  AN/morris-v2
+morris-v2 mu*                    wasted reads cuthunt | hitRate                            0.024       0.025     0.001  AN/morris-v2
+morris-v2 mu*                    wasted reads cuthunt | height                             0.025       0.024    -0.001  AN/morris-v2
+morris-v2 mu*                    blind travel inflate | cap                                0.026       0.025    -0.001  AN/morris-v2
+morris-v2 mu*                    blind travel cuthunt | inf.EXPLORE                        0.028       0.029     0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | inf.SIDE_MODE                                0.06       0.058    -0.002  AN/morris-v2
+morris-v2 mu*                    wasted reads bous | height                                 0.03       0.029    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | inf.SIDE_MODE                        0.061       0.059    -0.002  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | height                                  0.098       0.095    -0.003  AN/morris-v2
+morris-v2 mu*                    inflate/bous | spawn                                        0.1       0.097    -0.003  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | spawn                                   0.101       0.098    -0.003  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | inf.CANDIDATES                           0.17       0.175     0.005  AN/morris-v2
+morris-v2 mu*                    wasted reads cuthunt | inf.EXPLORE                        0.036       0.035    -0.001  AN/morris-v2
+morris-v2 mu*                    inflate/bous | inf.SIDE_WEIGHT                            0.148       0.144    -0.004  AN/morris-v2
+morris-v2 mu*                    wasted reads prunesweep | height                          0.037       0.036    -0.001  AN/morris-v2
+morris-v2 mu*                    blind travel cuthunt | inf.LEVEL                          0.039       0.038    -0.001  AN/morris-v2
+morris-v2 mu*                    wasted reads bous | sight                                 0.042       0.041    -0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | scanSlow                                0.175       0.179     0.004  AN/morris-v2
+morris-v2 mu*                    blind travel prunesweep | passesNeeded                    0.045       0.044    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | hitRate                              0.195       0.199     0.004  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | inf.LEG_GAP                             0.099       0.097    -0.002  AN/morris-v2
+morris-v2 mu*                    wasted reads prunesweep | mapKind                          0.05       0.049    -0.001  AN/morris-v2
+morris-v2 mu*                    inflate/bous | inf.LEG_GAP                                0.051        0.05    -0.001  AN/morris-v2
+morris-v2 mu*                    wasted reads inflate | inf.EXPLORE                        0.052       0.051    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | turn                                 0.209       0.213     0.004  AN/morris-v2
+morris-v2 mu*                    inflate/bous | inf.SHARE                                  0.424       0.416    -0.008  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | inf.LEG_GAP                          0.053       0.052    -0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | inf.LEG_GAP                                 0.054       0.053    -0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | rate                                        0.055       0.054    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | cap                                     0.111       0.109    -0.002  AN/morris-v2
+morris-v2 mu*                    inflate/bous | hitRate                                    0.176       0.179     0.003  AN/morris-v2
+morris-v2 mu*                    inflate/bous | mapKind                                    0.509       0.501    -0.008  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | numDrones                               0.262       0.258    -0.004  AN/morris-v2
+morris-v2 mu*                    log inflate | spawn                                       0.066       0.067     0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | inf.SIDE_MODE                           0.066       0.065    -0.001  AN/morris-v2
+morris-v2 mu*                    log bous | hitRate                                        0.068       0.069     0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | ps.ASSIGN                            0.069       0.068    -0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | eightWay                                     0.14       0.138    -0.002  AN/morris-v2
+morris-v2 mu*                    log cuthunt | ch.HUNTERS                                   0.14       0.142     0.002  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | turn                                    0.071        0.07    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | eightWay                             0.147       0.145    -0.002  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | sight                                0.229       0.226    -0.003  AN/morris-v2
+morris-v2 mu*                    wasted reads inflate | inf.SHARE                          0.077       0.076    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | inf.LEVEL                            0.312       0.308    -0.004  AN/morris-v2
+morris-v2 mu*                    log cuthunt | inf.EXPLORE                                 0.078       0.077    -0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | inf.LEG_GAP                                 0.079       0.078    -0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | inf.EXPLORE                              0.08       0.081     0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | hitRate                                     0.166       0.164    -0.002  AN/morris-v2
+morris-v2 mu*                    inflate/bous | turn                                       0.255       0.252    -0.003  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | height                                  0.085       0.086     0.001  AN/morris-v2
+morris-v2 mu*                    log bous | mapKind                                        0.182        0.18    -0.002  AN/morris-v2
+morris-v2 mu*                    log inflate | numDrones                                   0.469       0.464    -0.005  AN/morris-v2
+morris-v2 mu*                    log cuthunt | scanSlow                                    0.571       0.577     0.006  AN/morris-v2
+morris-v2 mu*                    inflate/bous | inf.EXPLORE                                0.096       0.097     0.001  AN/morris-v2
+morris-v2 mu*                    blind travel inflate | numDrones                          0.097       0.098     0.001  AN/morris-v2
+morris-v2 mu*                    inflate/bous | sight                                      0.215       0.217     0.002  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | spawn                                   0.111        0.11    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | mapKind                                  0.23       0.228    -0.002  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | mapKind                              0.582       0.577    -0.005  AN/morris-v2
+morris-v2 mu*                    blind travel cuthunt | turn                               0.123       0.124     0.001  AN/morris-v2
+morris-v2 mu*                    log prunesweep | mapKind                                  0.247       0.245    -0.002  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | inf.SCORE                            0.126       0.125    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | hitRate                                 0.134       0.135     0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | ch.CUT_WEIGHT                           0.135       0.134    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | ps.PASSES                               0.138       0.139     0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | inf.SHARE                            0.416       0.413    -0.003  AN/morris-v2
+morris-v2 mu*                    log prunesweep | ps.PASSES                                 0.14       0.141     0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | inf.SIDE_WEIGHT                      0.142       0.141    -0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | ch.HUNTERS                              0.145       0.146     0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | inf.SIDE_WEIGHT                             0.147       0.146    -0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | inf.SIDE_WEIGHT                         0.148       0.149     0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | hitRate                                     0.151        0.15    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | ps.FOCUS                             0.306       0.304    -0.002  AN/morris-v2
+morris-v2 mu*                    inflate/bous | inf.CANDIDATES                             0.153       0.152    -0.001  AN/morris-v2
+morris-v2 mu*                    inflate/bous | eightWay                                   0.153       0.152    -0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | turn                                    0.156       0.155    -0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | inf.SCORE                                   0.157       0.156    -0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | passesNeeded                            0.157       0.156    -0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | eightWay                                    0.162       0.161    -0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | ch.MAX_MINES                                0.165       0.166     0.001  AN/morris-v2
+morris-v2 mu*                    blind travel inflate | inf.SHARE                          0.167       0.166    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | cap                                   0.17       0.171     0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | cap                                     0.186       0.185    -0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | inf.LEVEL                               0.194       0.193    -0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | inf.SHARE                                   0.415       0.413    -0.002  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | hitRate                                 0.212       0.211    -0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | cap                                         0.215       0.216     0.001  AN/morris-v2
+morris-v2 mu*                    inflate/bous | height                                     0.224       0.223    -0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | mapKind                                     0.499       0.497    -0.002  AN/morris-v2
+morris-v2 mu*                    inflate/bous | numDrones                                  0.506       0.504    -0.002  AN/morris-v2
+morris-v2 mu*                    wasted reads inflate | scanSlow                           0.299       0.298    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | ps.FOCUS                                0.302       0.301    -0.001  AN/morris-v2
+morris-v2 mu*                    log prunesweep | ps.FOCUS                                 0.303       0.302    -0.001  AN/morris-v2
+morris-v2 mu*                    blind travel cuthunt | scanSlow                           0.384       0.385     0.001  AN/morris-v2
+morris-v2 mu*                    cuthunt/inflate | inf.SHARE                               0.442       0.443     0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/inflate | passesNeeded                         0.489       0.488    -0.001  AN/morris-v2
+morris-v2 mu*                    log bous | sight                                          0.548       0.549     0.001  AN/morris-v2
+morris-v2 mu*                    inflate/bous | scanSlow                                   0.566       0.565    -0.001  AN/morris-v2
+morris-v2 mu*                    prunesweep/bous | passesNeeded                            0.567       0.568     0.001  AN/morris-v2
+morris-v2 mu*                    log inflate | height                                       0.59       0.589    -0.001  AN/morris-v2
+morris-v2 mu*                    log cuthunt | height                                      0.611        0.61    -0.001  AN/morris-v2
+morris-v2 mu*                    log bous | height                                         0.679       0.678    -0.001  AN/morris-v2
+morris-v2 mu*                    log prunesweep | height                                   0.681       0.682     0.001  AN/morris-v2
+morris-v2 mu*                    inflate/bous | passesNeeded                               0.936       0.937     0.001  AN/morris-v2
+suite-v1 A mean ticks            (1, 3, 6, 'lines', 2) inflate                             315.0       324.7       9.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'lines', 1) cuthunt                             472.0       486.4      14.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 6, 'lines', 2) sweepband                           116.0       112.7      -3.3  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'lines', 1) cuthunt                             330.0       321.1      -8.9  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 4, 'ramp', 1) cuthunt                             1059.0      1031.8     -27.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'ramp', 2) inflate                              562.0       548.9     -13.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'lines', 2) inflate                             454.0       443.6     -10.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'uniform', 2) prunesweep                        329.0       336.4       7.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'lines', 2) cuthunt                             380.0       388.3       8.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 2, 'uniform', 2) inflate                           764.0       747.9     -16.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'uniform', 2) inflate                           425.0       416.6      -8.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'ramp', 2) cuthunt                              420.0       428.2       8.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'lines', 2) prunesweep                          170.0       173.2       3.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 4, 'ramp', 1) cuthunt                              487.0       477.9      -9.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'lines', 2) inflate                             231.0       235.3       4.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 6, 'lines', 2) cuthunt                             318.0       312.1      -5.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 2, 'uniform', 2) cuthunt                           354.0       360.3       6.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 4, 'uniform', 1) inflate                           927.0       943.2      16.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 4, 'lines', 1) inflate                             500.0       508.7       8.7  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'ramp', 2) inflate                              723.0       710.5     -12.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'lines', 1) bous                                400.0       393.1      -6.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'ramp', 2) prunesweep                           319.0       324.5       5.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'uniform', 1) cuthunt                          1322.0      1299.5     -22.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 2, 'lines', 1) inflate                             581.0       571.3      -9.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'lines', 2) sweepband                           224.0       220.4      -3.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'lines', 2) cuthunt                             474.0       481.4       7.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 3, 'lines', 1) cuthunt                             649.0       638.9     -10.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'lines', 1) cuthunt                             547.0       538.6      -8.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'uniform', 1) bous                              321.0       325.9       4.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'uniform', 1) inflate                           466.0       472.9       6.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'lines', 2) bous                                306.0       310.4       4.4  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'ramp', 2) prunesweep                           356.0       361.1       5.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'uniform', 1) inflate                           606.0       614.5       8.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 6, 'ramp', 1) sweepband                            164.0       166.3       2.3  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'lines', 2) inflate                             423.0       417.1      -5.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'ramp', 2) inflate                              393.0       387.6      -5.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 2, 'ramp', 1) prunesweep                           755.0       765.3      10.3  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'ramp', 2) inflate                              429.0       423.2      -5.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'ramp', 1) cuthunt                              802.0       791.3     -10.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'uniform', 2) cuthunt                           473.0       466.7      -6.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 4, 'lines', 2) cuthunt                             530.0       523.0      -7.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 3, 'lines', 1) cuthunt                             576.0       568.4      -7.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'ramp', 2) bous                                 829.0       839.9      10.9  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 2, 'lines', 2) prunesweep                          459.0       465.0       6.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 4, 'lines', 1) inflate                             696.0       704.9       8.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'lines', 2) cuthunt                             275.0       278.5       3.5  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'uniform', 1) cuthunt                          1538.0      1518.8     -19.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 2, 'uniform', 1) prunesweep                        764.0       754.5      -9.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 3, 'uniform', 2) cuthunt                           491.0       484.9      -6.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'uniform', 1) prunesweep                        474.0       479.8       5.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'ramp', 1) bous                                 676.0       684.2       8.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'ramp', 1) cuthunt                              728.0       736.8       8.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 4, 'uniform', 2) inflate                           349.0       344.8      -4.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 2, 'ramp', 2) cuthunt                              566.0       572.8       6.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'uniform', 2) cuthunt                           284.0       280.6      -3.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 3, 'uniform', 2) cuthunt                           778.0       768.8      -9.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'lines', 1) cuthunt                             351.0       355.1       4.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'lines', 2) prunesweep                          112.0       113.3       1.3  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'lines', 2) bous                                702.0       710.1       8.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 3, 'ramp', 2) sweepband                            569.0       562.5      -6.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'uniform', 1) sweepband                         702.0       694.0      -8.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 3, 'ramp', 1) bous                                 316.0       319.6       3.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'ramp', 1) inflate                              573.0       579.5       6.5  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'ramp', 2) prunesweep                           339.0       342.8       3.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'lines', 1) inflate                             492.0       497.4       5.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 2, 'uniform', 1) cuthunt                           536.0       541.8       5.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'ramp', 1) prunesweep                           475.0       480.1       5.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'ramp', 2) inflate                              801.0       792.4      -8.6  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'uniform', 2) inflate                           673.0       665.9      -7.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'ramp', 1) bous                                 485.0       490.1       5.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'ramp', 1) prunesweep                           831.0       839.7       8.7  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 6, 'ramp', 2) sweepband                            352.0       355.6       3.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'lines', 1) bous                                783.0       775.0      -8.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'uniform', 2) cuthunt                           699.0       706.1       7.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 3, 'ramp', 2) inflate                              602.0       595.9      -6.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'uniform', 2) cuthunt                           608.0       614.0       6.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'uniform', 1) bous                              470.0       465.4      -4.6  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 2, 'ramp', 2) prunesweep                           228.0       230.2       2.2  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 3, 'uniform', 1) cuthunt                           374.0       377.6       3.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'uniform', 2) inflate                           594.0       599.7       5.7  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'ramp', 1) cuthunt                             1137.0      1126.2     -10.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'uniform', 2) inflate                           741.0       747.8       6.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 6, 'lines', 1) cuthunt                             665.0       658.9      -6.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'uniform', 1) prunesweep                        769.0       776.0       7.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'lines', 1) bous                                734.0       740.5       6.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'lines', 2) prunesweep                          205.0       203.2      -1.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'uniform', 1) inflate                          1369.0      1357.0     -12.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 4, 'lines', 2) inflate                             297.0       294.4      -2.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'lines', 1) cuthunt                             586.0       591.1       5.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'uniform', 1) inflate                           748.0       754.5       6.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'lines', 2) inflate                             383.0       386.3       3.3  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 4, 'ramp', 1) prunesweep                           584.0       589.0       5.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 2, 'ramp', 1) cuthunt                              704.0       710.0       6.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'uniform', 2) inflate                           532.0       527.5      -4.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 3, 'uniform', 1) inflate                           499.0       494.8      -4.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 3, 'lines', 1) cuthunt                             384.0       380.8      -3.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'uniform', 1) prunesweep                       1110.0      1100.8      -9.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'ramp', 2) inflate                              471.0       467.1      -3.9  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 4, 'lines', 2) cuthunt                             424.0       420.5      -3.5  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 4, 'uniform', 1) inflate                           462.0       465.8       3.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 2, 'ramp', 2) bous                                 235.0       233.1      -1.9  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'lines', 2) cuthunt                             421.0       417.6      -3.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'ramp', 1) prunesweep                          1080.0      1088.5       8.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'lines', 1) inflate                             639.0       644.0       5.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'lines', 1) inflate                             615.0       610.2      -4.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'lines', 2) sweepband                           321.0       323.5       2.5  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'lines', 1) bous                               1384.0      1373.3     -10.7  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'uniform', 1) cuthunt                          1086.0      1077.8      -8.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 3, 'ramp', 2) prunesweep                           292.0       294.2       2.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 2, 'lines', 2) cuthunt                             480.0       483.6       3.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'lines', 2) cuthunt                             471.0       467.5      -3.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 6, 'uniform', 1) inflate                           311.0       308.7      -2.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 6, 'uniform', 2) bous                             1186.0      1177.3      -8.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'ramp', 2) bous                                 336.0       338.4       2.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'ramp', 2) sweepband                            336.0       338.4       2.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 3, 'lines', 1) inflate                             721.0       726.1       5.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 6, 'lines', 2) cuthunt                             483.0       486.4       3.4  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'uniform', 2) inflate                           271.0       269.1      -1.9  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'ramp', 1) inflate                              661.0       656.4      -4.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 2, 'ramp', 2) bous                                1605.0      1594.0     -11.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'uniform', 1) cuthunt                          1032.0      1039.0       7.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'lines', 1) cuthunt                             518.0       521.5       3.5  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 3, 'uniform', 1) prunesweep                        949.0       942.7      -6.3  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'uniform', 2) inflate                           365.0       367.4       2.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 6, 'uniform', 2) sweepband                         122.0       122.8       0.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'lines', 1) inflate                             554.0       550.4      -3.6  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 6, 'ramp', 1) cuthunt                              327.0       324.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 6, 'lines', 1) inflate                             630.0       626.0      -4.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'ramp', 2) prunesweep                           569.0       565.4      -3.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'lines', 1) inflate                             776.0       771.1      -4.9  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 4, 'uniform', 1) cuthunt                           699.0       703.4       4.4  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'ramp', 2) cuthunt                              830.0       835.2       5.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'ramp', 1) cuthunt                              951.0       945.1      -5.9  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 2, 'ramp', 1) inflate                              808.0       813.0       5.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 6, 'uniform', 2) inflate                           309.0       307.1      -1.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 2, 'uniform', 1) sweepband                         391.0       388.6      -2.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'uniform', 1) cuthunt                           508.0       511.1       3.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 3, 'lines', 2) inflate                             454.0       451.3      -2.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'uniform', 2) prunesweep                        459.0       461.7       2.7  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'uniform', 1) cuthunt                           836.0       831.1      -4.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'lines', 2) inflate                             360.0       357.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'lines', 2) bous                                242.0       243.4       1.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 3, 'ramp', 2) cuthunt                              779.0       774.5      -4.5  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'uniform', 1) prunesweep                       2099.0      2087.0     -12.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'ramp', 2) cuthunt                              547.0       550.1       3.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'lines', 1) inflate                             655.0       651.3      -3.7  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 6, 'uniform', 2) prunesweep                        232.0       233.3       1.3  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'uniform', 1) sweepband                         468.0       465.4      -2.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'uniform', 2) prunesweep                        473.0       470.4      -2.6  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'uniform', 2) prunesweep                        239.0       240.3       1.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 3, 'uniform', 1) bous                             2044.0      2033.0     -11.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'ramp', 2) cuthunt                              298.0       296.4      -1.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'ramp', 2) prunesweep                           972.0       977.2       5.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'lines', 2) inflate                             395.0       392.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'ramp', 2) sweepband                           1254.0      1260.5       6.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 3, 'ramp', 2) inflate                              393.0       391.0      -2.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'ramp', 2) sweepband                            140.0       139.3      -0.7  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'lines', 1) bous                               1065.0      1070.3       5.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'uniform', 2) prunesweep                        386.0       387.9       1.9  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'uniform', 2) bous                              631.0       627.9      -3.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'lines', 2) prunesweep                          489.0       486.6      -2.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'lines', 1) prunesweep                          245.0       243.8      -1.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'uniform', 2) inflate                           433.0       430.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 3, 'lines', 2) inflate                             311.0       312.5       1.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'ramp', 1) inflate                              680.0       676.8      -3.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'uniform', 1) inflate                           811.0       814.8       3.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'ramp', 2) sweepband                            651.0       648.0      -3.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'uniform', 1) bous                             1132.0      1137.2       5.2  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 2, 'uniform', 2) bous                              240.0       241.1       1.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 6, 'lines', 1) inflate                             462.0       464.1       2.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'uniform', 1) bous                             4004.0      3985.9     -18.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'ramp', 2) prunesweep                           465.0       467.1       2.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'uniform', 2) sweepband                         470.0       467.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 3, 'lines', 2) prunesweep                          315.0       316.4       1.4  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'ramp', 2) bous                                 802.0       805.5       3.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 3, 'uniform', 1) bous                              323.0       324.4       1.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'uniform', 2) sweepband                         485.0       482.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 2, 'ramp', 1) sweepband                           1701.0      1693.7      -7.3  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 3, 'lines', 2) cuthunt                             422.0       423.8       1.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 6, 'uniform', 1) sweepband                         165.0       165.7       0.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'lines', 1) prunesweep                          731.0       727.9      -3.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'ramp', 2) sweepband                            501.0       498.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'uniform', 1) cuthunt                           387.0       388.6       1.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 2, 'uniform', 1) inflate                           824.0       820.6      -3.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 3, 'uniform', 1) cuthunt                           766.0       769.1       3.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'ramp', 1) sweepband                            327.0       328.3       1.3  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 2, 'ramp', 2) bous                                 454.0       452.2      -1.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 3, 'lines', 1) bous                               3062.0      3049.9     -12.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'uniform', 1) inflate                          1584.0      1577.8      -6.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 6, 'uniform', 2) prunesweep                        515.0       513.0      -2.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'lines', 2) sweepband                           750.0       752.9       2.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 3, 'uniform', 1) sweepband                         983.0       979.2      -3.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'ramp', 2) prunesweep                           400.0       398.5      -1.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 2, 'uniform', 2) sweepband                         242.0       241.1      -0.9  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 2, 'uniform', 2) bous                              568.0       570.1       2.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'uniform', 2) sweepband                         300.0       301.1       1.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'uniform', 1) inflate                           553.0       551.0      -2.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 4, 'lines', 1) bous                               2043.0      2050.1       7.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'uniform', 2) bous                              697.0       694.6      -2.4  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'uniform', 1) cuthunt                           760.0       757.4      -2.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 2, 'lines', 1) sweepband                          1296.0      1291.6      -4.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 6, 'uniform', 1) sweepband                         839.0       841.8       2.8  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'uniform', 1) prunesweep                        332.0       330.9      -1.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 4, 'lines', 2) prunesweep                          242.0       241.2      -0.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'ramp', 2) inflate                              609.0       611.0       2.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'uniform', 1) cuthunt                           641.0       638.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'lines', 2) prunesweep                          584.0       585.9       1.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 4, 'lines', 1) bous                                495.0       496.6       1.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 4, 'lines', 2) sweepband                           279.0       278.1      -0.9  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'lines', 2) prunesweep                          349.0       350.1       1.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 3, 'lines', 2) prunesweep                          193.0       192.4      -0.6  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 6, 'uniform', 2) inflate                           228.0       227.3      -0.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'ramp', 2) cuthunt                              489.0       487.5      -1.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'lines', 2) prunesweep                          751.0       753.3       2.3  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'uniform', 1) inflate                           362.0       363.1       1.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'lines', 1) sweepband                          1055.0      1051.8      -3.2  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 2, 'uniform', 2) sweepband                        1060.0      1056.8      -3.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'ramp', 1) prunesweep                           767.0       764.7      -2.3  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'ramp', 2) sweepband                            585.0       586.7       1.7  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 6, 'uniform', 2) sweepband                         733.0       730.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 2, 'ramp', 2) prunesweep                           391.0       389.9      -1.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'ramp', 1) cuthunt                              536.0       537.5       1.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'ramp', 2) cuthunt                              653.0       654.8       1.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 4, 'ramp', 2) inflate                              593.0       591.4      -1.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'lines', 2) cuthunt                             297.0       296.2      -0.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 3, 'uniform', 2) sweepband                         410.0       411.1       1.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 3, 'lines', 1) bous                                973.0       975.6       2.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 4, 'lines', 2) bous                                562.0       560.5      -1.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 4, 'ramp', 2) prunesweep                           229.0       229.6       0.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'lines', 2) bous                               1229.0      1232.2       3.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 6, 'uniform', 1) sweepband                         423.0       421.9      -1.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 4, 'ramp', 2) inflate                              351.0       351.9       0.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 4, 'ramp', 1) bous                                 235.0       234.4      -0.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'lines', 2) bous                                592.0       590.5      -1.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'uniform', 2) sweepband                         725.0       723.2      -1.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'lines', 1) inflate                             851.0       848.9      -2.1  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'ramp', 2) cuthunt                              610.0       611.5       1.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 3, 'ramp', 1) sweepband                            651.0       652.6       1.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'ramp', 2) bous                                 861.0       863.1       2.1  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 3, 'lines', 1) sweepband                           658.0       656.4      -1.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'ramp', 1) bous                                1556.0      1559.7       3.7  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'lines', 2) sweepband                           596.0       594.6      -1.4  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'ramp', 2) bous                                1154.0      1151.3      -2.7  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 2, 'lines', 1) prunesweep                          684.0       682.4      -1.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 3, 'ramp', 1) inflate                             1157.0      1154.3      -2.7  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'ramp', 2) cuthunt                              519.0       517.8      -1.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'lines', 2) bous                                827.0       828.9       1.9  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 3, 'uniform', 1) sweepband                         613.0       614.4       1.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 3, 'uniform', 1) sweepband                         660.0       658.5      -1.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 6, 'uniform', 2) sweepband                         355.0       354.2      -0.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'uniform', 1) sweepband                        2397.0      2391.6      -5.4  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'uniform', 1) sweepband                        1122.0      1119.5      -2.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'uniform', 2) prunesweep                        404.0       403.1      -0.9  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 4, 'lines', 1) prunesweep                          690.0       691.5       1.5  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 4, 'lines', 2) bous                                386.0       386.8       0.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 4, 'lines', 1) bous                                546.0       547.1       1.1  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'lines', 2) sweepband                           747.0       748.5       1.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 4, 'uniform', 2) bous                              299.0       299.6       0.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 6, 'ramp', 1) sweepband                            710.0       708.6      -1.4  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 6, 'lines', 2) inflate                             305.0       305.6       0.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 6, 'lines', 1) prunesweep                          715.0       713.6      -1.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'ramp', 2) cuthunt                              940.0       938.2      -1.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'lines', 1) cuthunt                             648.0       646.8      -1.2  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 3, 'uniform', 1) sweepband                         325.0       324.4      -0.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 6, 'lines', 1) bous                                543.0       542.0      -1.0  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 4, 'ramp', 1) sweepband                            683.0       684.2       1.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 1, 2, 'lines', 2) bous                                603.0       602.0      -1.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 3, 'lines', 1) cuthunt                             724.0       722.8      -1.2  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'ramp', 2) sweepband                            975.0       976.6       1.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'uniform', 2) cuthunt                           928.0       926.5      -1.5  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 2, 'lines', 1) bous                               3037.0      3041.9       4.9  AN/suite-v1
+suite-v1 A mean ticks            (1, 2, 3, 'lines', 1) prunesweep                          622.0       621.0      -1.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 4, 'lines', 1) sweepband                           436.0       436.7       0.7  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'ramp', 1) sweepband                           1122.0      1120.2      -1.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 2, 'ramp', 1) cuthunt                             1148.0      1149.8       1.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'ramp', 2) prunesweep                           525.0       525.8       0.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 6, 'uniform', 2) cuthunt                           669.0       670.0       1.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 2, 'lines', 2) prunesweep                          821.0       819.8      -1.2  AN/suite-v1
+suite-v1 A mean ticks            (1, 3, 2, 'ramp', 1) cuthunt                             1035.0      1033.5      -1.5  AN/suite-v1
+suite-v1 A mean ticks            (1, 1, 3, 'ramp', 1) cuthunt                              418.0       418.6       0.6  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'lines', 1) inflate                             701.0       700.0      -1.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 3, 'ramp', 1) inflate                              577.0       577.8       0.8  AN/suite-v1
+suite-v1 A mean ticks            (2, 2, 3, 'ramp', 1) bous                                1463.0      1461.0      -2.0  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 4, 'lines', 2) sweepband                           587.0       586.3      -0.7  AN/suite-v1
+suite-v1 A mean ticks            (2, 3, 3, 'lines', 1) prunesweep                         1175.0      1173.6      -1.4  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 3, 'lines', 2) sweepband                           877.0       878.0       1.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'uniform', 2) bous                              880.0       879.0      -1.0  AN/suite-v1
+suite-v1 A mean ticks            (3, 1, 6, 'ramp', 1) sweepband                            529.0       528.4      -0.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 2, 4, 'lines', 1) sweepband                           767.0       766.2      -0.8  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 4, 'lines', 2) prunesweep                          634.0       634.6       0.6  AN/suite-v1
+suite-v1 A mean ticks            (3, 3, 2, 'ramp', 1) sweepband                           2363.0      2362.1      -0.9  AN/suite-v1
+suite-v1 A winner                (1, 1, 3, 'lines', 2)                                 sweepband        bous      None  AN/suite-v1
+suite-v1 A winner                (3, 2, 3, 'lines', 2)                                   cuthunt     inflate      None  AN/suite-v1
+suite-v1 A winner                (3, 3, 3, 'lines', 1)                                   inflate     cuthunt      None  AN/suite-v1
+suite-v1 A winner                (1, 3, 4, 'lines', 1)                                   inflate     cuthunt      None  AN/suite-v1
+suite-v1 A winner                (2, 3, 6, 'lines', 1)                                   cuthunt     inflate      None  AN/suite-v1
+suite-v1 A winner                (2, 3, 4, 'ramp', 1)                                 prunesweep     inflate      None  AN/suite-v1
+suite-v1 A winner                (1, 1, 6, 'ramp', 2)                                  sweepband        bous      None  AN/suite-v1
+suite-v1 A winner                (1, 1, 6, 'uniform', 1)                               sweepband  prunesweep      None  AN/suite-v1
+suite-v1 A winner                (1, 1, 6, 'uniform', 2)                               sweepband        bous      None  AN/suite-v1
+suite-v1 A winner                (1, 2, 6, 'uniform', 2)                              prunesweep        bous      None  AN/suite-v1
+suite-v1 A wins                  bous                                                          4           8         4  AN/suite-v1
+suite-v1 A wins                  sweepband                                                     5           1        -4  AN/suite-v1
+suite-v1 A wins                  inflate                                                      57          58         1  AN/suite-v1
+suite-v1 A wins                  prunesweep                                                  109         108        -1  AN/suite-v1
+suite3 mean ticks                cheap obstacles clutter.03 prunesweep                     522.0       537.0      15.0  AN/suite3-v1
+suite3 mean ticks                cheap drift 2.0+margin2 cuthunt                           437.0       445.8       8.8  AN/suite3-v1
+suite3 mean ticks                cheap death t400 inflate                                  677.0       690.5      13.5  AN/suite3-v1
+suite3 mean ticks                2pass drift 1.0+margin1 prunesweep                        801.0       788.4     -12.6  AN/suite3-v1
+suite3 mean ticks                2pass drift 0.5+overlap inflate                           754.0       765.4      11.4  AN/suite3-v1
+suite3 mean ticks                2pass death rate.001 inflate                             1268.0      1249.3     -18.7  AN/suite3-v1
+suite3 mean ticks                2pass altitude low cuthunt                               1004.0       990.0     -14.0  AN/suite3-v1
+suite3 mean ticks                cheap drift 1.0 cuthunt                                   906.0       893.9     -12.1  AN/suite3-v1
+suite3 mean ticks                2pass fp 0.002,mineP.97 inflate                           864.0       875.5      11.5  AN/suite3-v1
+suite3 mean ticks                cheap drift 1.0+margin1 bous                              878.0       866.8     -11.2  AN/suite3-v1
+suite3 mean ticks                2pass drift 2.0 bous                                     1424.0      1441.5      17.5  AN/suite3-v1
+suite3 mean ticks                cheap turn+restart 3 bous                                 485.0       490.8       5.8  AN/suite3-v1
+suite3 mean ticks                2pass edge realistic bous                               11369.0     11243.0    -126.0  AN/suite3-v1
+suite3 mean ticks                cheap baseline - cuthunt                                  756.0       747.9      -8.1  AN/suite3-v1
+suite3 mean ticks                cheap pause heavy prunesweep                              611.0       604.5      -6.5  AN/suite3-v1
+suite3 mean ticks                2pass stagger 30 prunesweep                               707.0       714.5       7.5  AN/suite3-v1
+suite3 mean ticks                cheap fp 0.002 inflate                                    634.0       627.5      -6.5  AN/suite3-v1
+suite3 mean ticks                2pass obstacles trees2 inflate                            701.0       694.0      -7.0  AN/suite3-v1
+suite3 mean ticks                2pass turn+restart 3 inflate                             1288.0      1275.2     -12.8  AN/suite3-v1
+suite3 mean ticks                2pass comms p5 cuthunt                                   1221.0      1209.1     -11.9  AN/suite3-v1
+suite3 mean ticks                2pass baseline - cuthunt                                  969.0       959.6      -9.4  AN/suite3-v1
+suite3 mean ticks                cheap map lines prunesweep                                482.0       477.4      -4.6  AN/suite3-v1
+suite3 mean ticks                2pass map lines prunesweep                                707.0       701.0      -6.0  AN/suite3-v1
+suite3 mean ticks                2pass drift 0.5 bous                                     1552.0      1539.0     -13.0  AN/suite3-v1
+suite3 mean ticks                cheap fp 0.001 bous                                       487.0       491.0       4.0  AN/suite3-v1
+suite3 mean ticks                2pass obstacles clutter.06 bous                          1418.0      1407.5     -10.5  AN/suite3-v1
+suite3 mean ticks                cheap pause light prunesweep                              487.0       483.4      -3.6  AN/suite3-v1
+suite3 mean ticks                2pass pause heavy,release30 inflate                       895.0       888.5      -6.5  AN/suite3-v1
+suite3 mean ticks                cheap edge realistic prunesweep                          4852.0      4887.2      35.2  AN/suite3-v1
+suite3 mean ticks                cheap edge realistic cuthunt                             2559.0      2577.3      18.3  AN/suite3-v1
+suite3 mean ticks                cheap fp 0.002,mineP.97 cuthunt                          1073.0      1080.3       7.3  AN/suite3-v1
+suite3 mean ticks                cheap drift 2.0+margin2 bous                              708.0       712.7       4.7  AN/suite3-v1
+suite3 mean ticks                cheap obstacles both inflate                              623.0       619.2      -3.8  AN/suite3-v1
+suite3 mean ticks                cheap pause heavy,release30 bous                         2211.0      2224.4      13.4  AN/suite3-v1
+suite3 mean ticks                2pass death t400 prunesweep                               736.0       731.6      -4.4  AN/suite3-v1
+suite3 mean ticks                cheap drift 0.5 inflate                                   705.0       700.8      -4.2  AN/suite3-v1
+suite3 mean ticks                cheap turn+restart 3 prunesweep                           504.0       507.0       3.0  AN/suite3-v1
+suite3 mean ticks                cheap turn 5 prunesweep                                   511.0       513.9       2.9  AN/suite3-v1
+suite3 mean ticks                2pass turn 3 prunesweep                                   890.0       885.1      -4.9  AN/suite3-v1
+suite3 mean ticks                cheap hard fp.002+0.15 cuthunt                           2958.0      2941.8     -16.2  AN/suite3-v1
+suite3 mean ticks                cheap obstacles clutter.06 prunesweep                     573.0       569.9      -3.1  AN/suite3-v1
+suite3 mean ticks                2pass hard fp.002+0.15 inflate                            885.0       889.5       4.5  AN/suite3-v1
+suite3 mean ticks                cheap rate 0.05 prunesweep                                409.0       407.1      -1.9  AN/suite3-v1
+suite3 mean ticks                2pass obstacles clutter.03 inflate                        627.0       629.9       2.9  AN/suite3-v1
+suite3 mean ticks                2pass obstacles trees4 prunesweep                         695.0       691.9      -3.1  AN/suite3-v1
+suite3 mean ticks                cheap fp 0.002,mineP.97 prunesweep                        697.0       700.1       3.1  AN/suite3-v1
+suite3 mean ticks                cheap altitude mid prunesweep                             274.0       272.8      -1.2  AN/suite3-v1
+suite3 mean ticks                2pass rate 0.05 prunesweep                                700.0       697.1      -2.9  AN/suite3-v1
+suite3 mean ticks                2pass death t100 bous                                    1896.0      1903.3       7.3  AN/suite3-v1
+suite3 mean ticks                2pass fp 0.001 cuthunt                                    993.0       996.7       3.7  AN/suite3-v1
+suite3 mean ticks                2pass drift 0.5+overlap cuthunt                           965.0       968.5       3.5  AN/suite3-v1
+suite3 mean ticks                cheap wind +y2 prunesweep                                 754.0       751.3      -2.7  AN/suite3-v1
+suite3 mean ticks                cheap drift 1.0 prunesweep                                824.0       821.3      -2.7  AN/suite3-v1
+suite3 mean ticks                2pass obstacles clutter.06 cuthunt                        787.0       789.5       2.5  AN/suite3-v1
+suite3 mean ticks                2pass baseline - inflate                                  703.0       700.9      -2.1  AN/suite3-v1
+suite3 mean ticks                2pass comms p10 inflate                                  3647.0      3657.4      10.4  AN/suite3-v1
+suite3 mean ticks                2pass map ramp inflate                                    704.0       706.0       2.0  AN/suite3-v1
+suite3 mean ticks                2pass fp 0.002 inflate                                    736.0       738.0       2.0  AN/suite3-v1
+suite3 mean ticks                2pass drift 2.0 cuthunt                                  1103.0      1100.1      -2.9  AN/suite3-v1
+suite3 mean ticks                cheap pause heavy,release5 bous                          2022.0      2027.2       5.2  AN/suite3-v1
+suite3 mean ticks                2pass hard fp.005+0.15 inflate                           1097.0      1099.8       2.8  AN/suite3-v1
+suite3 mean ticks                2pass comms p10 cuthunt                                  1509.0      1512.8       3.8  AN/suite3-v1
+suite3 mean ticks                2pass edge 0.6+belief cuthunt                            1516.0      1519.6       3.6  AN/suite3-v1
+suite3 mean ticks                cheap baseline - prunesweep                               469.0       470.1       1.1  AN/suite3-v1
+suite3 mean ticks                cheap comms p20 cuthunt                                  1451.0      1454.2       3.2  AN/suite3-v1
+suite3 mean ticks                cheap hard fp.005+0.15 inflate                            961.0       963.1       2.1  AN/suite3-v1
+suite3 mean ticks                cheap restart 3 bous                                      474.0       475.0       1.0  AN/suite3-v1
+suite3 mean ticks                cheap wind +y2 inflate                                    862.0       863.8       1.8  AN/suite3-v1
+suite3 mean ticks                2pass edge realistic prunesweep                          2441.0      2437.4      -3.6  AN/suite3-v1
+suite3 mean ticks                2pass hard fp.002+0.15 cuthunt                           1226.0      1224.5      -1.5  AN/suite3-v1
+suite3 mean ticks                2pass fp 0.002,mineP.97 prunesweep                        952.0       953.1       1.1  AN/suite3-v1
+suite3 mean ticks                2pass map ramp bous                                      1183.0      1184.2       1.2  AN/suite3-v1
+suite3 missed mines              2pass rate 0.05 prunesweep                                    1           3         2  AN/suite3-v1
+suite3 missed mines              2pass death t100 bous                                         2           4         2  AN/suite3-v1
+suite3 missed mines              2pass drift 1.0+margin1 prunesweep                            3           4         1  AN/suite3-v1
+suite3 missed mines              2pass obstacles trees4 prunesweep                             5           4        -1  AN/suite3-v1
+suite3 missed mines              2pass drift 0.5 bous                                         12          14         2  AN/suite3-v1
+suite3 missed mines              cheap drift 2.0+margin2 cuthunt                               7           8         1  AN/suite3-v1
+suite3 missed mines              2pass drift 2.0 cuthunt                                      94          86        -8  AN/suite3-v1
+suite3 missed mines              cheap drift 0.5 cuthunt                                      29          31         2  AN/suite3-v1
+suite3 missed mines              cheap drift 0.5 inflate                                      30          32         2  AN/suite3-v1
+suite3 missed mines              cheap drift 1.0+margin1 bous                                 16          17         1  AN/suite3-v1
+suite3 missed mines              2pass drift 2.0 bous                                         52          55         3  AN/suite3-v1
+suite3 missed mines              cheap drift 1.0 prunesweep                                  113         119         6  AN/suite3-v1
+suite3 missed mines              cheap altitude mid prunesweep                                63          65         2  AN/suite3-v1
+suite3 missed mines              cheap drift 1.0 cuthunt                                      59          60         1  AN/suite3-v1
+suite3 proven share              2pass drift 0.5 bous                                       0.11         0.1     -0.01  AN/suite3-v1
+suite3 proven share              2pass stagger 30 bous                                      0.14        0.15      0.01  AN/suite3-v1
+suite3 proven share              2pass death rate.001 inflate                               0.47         0.5      0.03  AN/suite3-v1
+suite3 proven share              2pass comms p10 cuthunt                                    0.16        0.15     -0.01  AN/suite3-v1
+suite3 proven share              2pass baseline - cuthunt                                   0.85         0.9      0.05  AN/suite3-v1
+suite3 proven share              2pass turn+restart 3 inflate                               0.38         0.4      0.02  AN/suite3-v1
+suite3 proven share              2pass drift 2.0 bous                                       0.21         0.2     -0.01  AN/suite3-v1
+suite3 proven share              2pass hard fp.002+0.15 cuthunt                             0.43        0.45      0.02  AN/suite3-v1
+suite3 proven share              2pass comms p5 cuthunt                                     0.48         0.5      0.02  AN/suite3-v1
+suite3 proven share              2pass drift 2.0 cuthunt                                    0.67        0.65     -0.02  AN/suite3-v1
+suite3 proven share              cheap wind +y1.5 cuthunt                                   0.81         0.8     -0.01  AN/suite3-v1
+suite3 proven share              cheap fp 0.002,mineP.97 cuthunt                            0.81         0.8     -0.01  AN/suite3-v1
+suite3 proven share              2pass hard fp.005+0.15 inflate                             0.84        0.85      0.01  AN/suite3-v1
+suite3 proven share              2pass drift 0.5+overlap cuthunt                            0.86        0.85     -0.01  AN/suite3-v1
+suite3 proven share              cheap drift 1.0+margin1 bous                               0.89         0.9      0.01  AN/suite3-v1
+suite3 proven share              2pass fp 0.001 cuthunt                                     0.89         0.9      0.01  AN/suite3-v1
+suite3 proven share              2pass altitude low cuthunt                                 0.89         0.9      0.01  AN/suite3-v1
+suite3 score1200                 cheap edge realistic prunesweep                             1.0         1.9       0.9  AN/suite3-v1
+suite3 score1200                 cheap drift 1.0 cuthunt                                    26.0        27.5       1.5  AN/suite3-v1
+suite3 score1200                 2pass drift 2.0 cuthunt                                    11.0        11.6       0.6  AN/suite3-v1
+suite3 score1200                 2pass wind +y1.5 bous                                      27.0        28.1       1.1  AN/suite3-v1
+suite3 score1200                 2pass death t100 bous                                      51.0        49.3      -1.7  AN/suite3-v1
+suite3 score1200                 2pass drift 0.5+overlap cuthunt                            69.0        66.8      -2.2  AN/suite3-v1
+suite3 score1200                 2pass wind +y2 bous                                        29.0        28.1      -0.9  AN/suite3-v1
+suite3 score1200                 2pass drift 1.0+margin1 prunesweep                         33.0        32.0      -1.0  AN/suite3-v1
+suite3 score1200                 2pass death rate.001 inflate                               70.0        72.0       2.0  AN/suite3-v1
+suite3 score1200                 2pass rate 0.05 prunesweep                                 81.0        78.7      -2.3  AN/suite3-v1
+suite3 score1200                 2pass obstacles trees4 prunesweep                         120.0       122.8       2.8  AN/suite3-v1
+suite3 score1200                 2pass baseline - cuthunt                                   99.0       101.3       2.3  AN/suite3-v1
+suite3 score1200                 2pass baseline - inflate                                  136.0       138.9       2.9  AN/suite3-v1
+suite3 score1200                 2pass altitude low cuthunt                                101.0       103.0       2.0  AN/suite3-v1
+suite3 score1200                 cheap death t400 inflate                                  158.0       155.4      -2.6  AN/suite3-v1
+suite3 score1200                 2pass obstacles trees2 inflate                            141.0       143.3       2.3  AN/suite3-v1
+suite3 score1200                 2pass hard fp.002+0.15 inflate                            117.0       115.2      -1.8  AN/suite3-v1
+suite3 score1200                 2pass drift 0.5 bous                                       39.0        38.4      -0.6  AN/suite3-v1
+suite3 score1200                 2pass fp 0.002,mineP.97 inflate                           124.0       122.2      -1.8  AN/suite3-v1
+suite3 score1200                 cheap wind +y2 prunesweep                                 135.0       136.8       1.8  AN/suite3-v1
+suite3 score1200                 2pass turn+restart 3 inflate                               72.0        72.9       0.9  AN/suite3-v1
+suite3 score1200                 cheap pause heavy,release5 bous                            64.0        64.8       0.8  AN/suite3-v1
+suite3 score1200                 cheap fp 0.002 inflate                                    163.0       165.0       2.0  AN/suite3-v1
+suite3 score1200                 2pass hard fp.002+0.15 cuthunt                             76.0        75.2      -0.8  AN/suite3-v1
+suite3 score1200                 cheap hard fp.002+0.15 cuthunt                             97.0        98.0       1.0  AN/suite3-v1
+suite3 score1200                 2pass stagger 30 prunesweep                               138.0       136.6      -1.4  AN/suite3-v1
+suite3 score1200                 cheap drift 0.5 inflate                                    63.0        62.4      -0.6  AN/suite3-v1
+suite3 score1200                 2pass pause heavy,release30 inflate                       117.0       118.1       1.1  AN/suite3-v1
+suite3 score1200                 cheap baseline - cuthunt                                  141.0       142.3       1.3  AN/suite3-v1
+suite3 score1200                 cheap wind +y2 inflate                                    125.0       123.9      -1.1  AN/suite3-v1
+suite3 score1200                 cheap turn+restart 3 bous                                 209.0       207.2      -1.8  AN/suite3-v1
+suite3 score1200                 2pass obstacles clutter.03 inflate                        109.0       108.1      -0.9  AN/suite3-v1
+suite3 score1200                 cheap obstacles clutter.06 prunesweep                      99.0        99.8       0.8  AN/suite3-v1
+suite3 score1200                 cheap hard fp.005+0.15 inflate                            112.0       111.1      -0.9  AN/suite3-v1
+suite3 score1200                 cheap turn 5 prunesweep                                   201.0       199.4      -1.6  AN/suite3-v1
+suite3 score1200                 cheap obstacles both inflate                              106.0       106.8       0.8  AN/suite3-v1
+suite3 score1200                 2pass map ramp inflate                                    147.0       148.1       1.1  AN/suite3-v1
+suite3 score1200                 cheap fp 0.001 bous                                       206.0       204.5      -1.5  AN/suite3-v1
+suite3 score1200                 cheap rate 0.05 bous                                      140.0       139.0      -1.0  AN/suite3-v1
+suite3 score1200                 cheap wind +y1.5 cuthunt                                   99.0        99.6       0.6  AN/suite3-v1
+suite3 score1200                 cheap turn+restart 3 prunesweep                           204.0       202.9      -1.1  AN/suite3-v1
+suite3 score1200                 cheap obstacles clutter.03 prunesweep                     124.0       123.4      -0.6  AN/suite3-v1
+suite3 score1200                 cheap pause light prunesweep                              208.0       209.0       1.0  AN/suite3-v1
+suite3 score1200                 cheap fp 0.002,mineP.97 prunesweep                        150.0       149.3      -0.7  AN/suite3-v1
+suite3 score1200                 2pass death t400 prunesweep                               132.0       132.6       0.6  AN/suite3-v1
+suite4 Q score1200               cuthunt Q4F4 cheap p5                                     113.0       117.2       4.2  AN/suite4-v1
+suite4 Q score1200               cuthunt Q6F12 2pass p3                                     78.0        79.8       1.8  AN/suite4-v1
+suite4 Q score1200               inflate Q8F4 2pass p10                                    104.0       102.0      -2.0  AN/suite4-v1
+suite4 Q score1200               cuthunt Q6F4 2pass p10                                     68.0        66.7      -1.3  AN/suite4-v1
+suite4 Q score1200               cuthunt Q8F0 2pass p3                                      79.0        80.5       1.5  AN/suite4-v1
+suite4 Q score1200               inflate Q8F8 cheap p20                                    103.0       104.7       1.7  AN/suite4-v1
+suite4 Q score1200               inflate Q8F4 2pass p3                                     123.0       124.9       1.9  AN/suite4-v1
+suite4 Q score1200               cuthunt Q8F0 2pass p10                                     72.0        70.9      -1.1  AN/suite4-v1
+suite4 Q score1200               cuthunt Q1F0 2pass none                                   106.0       107.5       1.5  AN/suite4-v1
+suite4 Q score1200               cuthunt Q8F12 2pass p10                                    70.0        69.1      -0.9  AN/suite4-v1
+suite4 Q score1200               cuthunt Q4F4 2pass p5                                      83.0        84.0       1.0  AN/suite4-v1
+suite4 Q score1200               inflate Q8F4 cheap p20                                     95.0        96.1       1.1  AN/suite4-v1
+suite4 Q score1200               cuthunt Q8F12 cheap none                                  137.0       135.5      -1.5  AN/suite4-v1
+suite4 Q score1200               cuthunt Q4F4 cheap p10                                     98.0        99.0       1.0  AN/suite4-v1
+suite4 Q score1200               cuthunt Q6F0 2pass p10                                     73.0        72.3      -0.7  AN/suite4-v1
+suite4 Q score1200               cuthunt Q1F12 2pass p10                                    69.0        69.6       0.6  AN/suite4-v1
+suite4 Q score1200               cuthunt Q8F12 2pass p5                                     74.0        73.4      -0.6  AN/suite4-v1
+suite4 Q score1200               inflate Q8F8 cheap p3                                     160.0       158.8      -1.2  AN/suite4-v1
+suite4 Q score1200               inflate Q1F4 2pass p5                                     110.0       109.3      -0.7  AN/suite4-v1
+suite4 mean ratio                ST prunesweep                                             1.224       1.225     0.001  AN/suite4-v1
+suite4 mean ratio                ST inflate                                                1.429        1.43     0.001  AN/suite4-v1
+suite4 mean ratio                S cuthunt                                                 1.619        1.62     0.001  AN/suite4-v1
+suite4 mean ratio                ST bous                                                   1.622       1.623     0.001  AN/suite4-v1
+suite4 worst ratio               S inflate                                                  2.44        2.45      0.01  AN/suite4-v1
+suite4 worst ratio               S cuthunt                                                  2.41       2.419     0.009  AN/suite4-v1
+suite4 worst ratio               ST inflate                                                  3.4       3.412     0.012  AN/suite4-v1
+suite4 worst ratio               ST bous                                                    4.05        4.06      0.01  AN/suite4-v1
+suite4 worst ratio               S bous                                                     5.48       5.467    -0.013  AN/suite4-v1
+suite4 worst ratio               ST cuthunt                                                 3.49       3.496     0.006  AN/suite4-v1
+suite4-v1 M score mu*            bous fp                                                     2.2        1.97     -0.23  AN/suite4-v1
+suite4-v1 M score mu*            inflate-q map                                               6.8         6.4      -0.4  AN/suite4-v1
+suite4-v1 M score mu*            inflate-q comms                                             2.7        2.58     -0.12  AN/suite4-v1
+suite4-v1 M score mu*            prunesweep map                                              7.5        7.21     -0.29  AN/suite4-v1
+suite4-v1 M score mu*            prunesweep wind                                             5.3        5.11     -0.19  AN/suite4-v1
+suite4-v1 M score mu*            cuthunt-q sensor                                            7.6        7.82      0.22  AN/suite4-v1
+suite4-v1 M score mu*            bous hard                                                   2.0        1.95     -0.05  AN/suite4-v1
+suite4-v1 M score mu*            inflate map                                                 7.1        6.95     -0.15  AN/suite4-v1
+suite4-v1 M score mu*            prunesweep sensor                                           9.3        9.47      0.17  AN/suite4-v1
+suite4-v1 M score mu*            cuthunt comms                                               7.3        7.19     -0.11  AN/suite4-v1
+suite4-v1 M score mu*            inflate wind                                                3.7        3.65     -0.05  AN/suite4-v1
+suite4-v1 M score mu*            inflate-q sensor                                            9.3        9.18     -0.12  AN/suite4-v1
+suite4-v1 M score mu*            bous edge                                                  12.0        12.1       0.1  AN/suite4-v1
+suite4-v1 M score mu*            cuthunt map                                                 8.3        8.25     -0.05  AN/suite4-v1
+suite4m score mu                 prunesweep map                                              2.8        3.56      0.76  AN/suite4m-v2
+suite4m score mu                 bous fp                                                     0.7        0.64     -0.06  AN/suite4m-v2
+suite4m score mu                 cuthunt-q pause                                            -1.2        -1.3      -0.1  AN/suite4m-v2
+suite4m score mu                 prunesweep death                                           -4.1       -3.78      0.32  AN/suite4m-v2
+suite4m score mu                 cuthunt pause                                              -1.3        -1.4      -0.1  AN/suite4m-v2
+suite4m score mu                 inflate drift                                              -1.9       -1.81      0.09  AN/suite4m-v2
+suite4m score mu                 cuthunt-q comms                                            -4.8       -4.58      0.22  AN/suite4m-v2
+suite4m score mu                 prunesweep sight                                            5.3         5.1      -0.2  AN/suite4m-v2
+suite4m score mu                 cuthunt map                                                 4.1        4.24      0.14  AN/suite4m-v2
+suite4m score mu                 bous death                                                 -1.5       -1.55     -0.05  AN/suite4m-v2
+suite4m score mu                 cuthunt-q hard                                             -2.6       -2.55      0.05  AN/suite4m-v2
+suite4m score mu                 prunesweep comms                                           -5.9       -5.82      0.08  AN/suite4m-v2
+suite4m score mu                 inflate edge                                               -8.6        -8.7      -0.1  AN/suite4m-v2
+suite4m score mu                 inflate turn                                               -6.9       -6.85      0.05  AN/suite4m-v2
+suite4m score mu                 cuthunt-q edge                                            -15.2      -15.31     -0.11  AN/suite4m-v2
+suite4m score mu                 bous sensor                                                -8.9       -8.96     -0.06  AN/suite4m-v2
+suite4m score mu                 inflate-q edge                                            -15.5      -15.41      0.09  AN/suite4m-v2
+suite4m score mu*                prunesweep map                                              6.3        7.02      0.72  AN/suite4m-v2
+suite4m score mu*                prunesweep death                                            4.2        3.86     -0.34  AN/suite4m-v2
+suite4m score mu*                inflate drift                                               4.0        3.85     -0.15  AN/suite4m-v2
+suite4m score mu*                cuthunt-q hard                                              3.3        3.42      0.12  AN/suite4m-v2
+suite4m score mu*                cuthunt-q comms                                             5.3        5.11     -0.19  AN/suite4m-v2
+suite4m score mu*                prunesweep sight                                            6.2        5.99     -0.21  AN/suite4m-v2
+suite4m score mu*                cuthunt pause                                               3.3         3.2      -0.1  AN/suite4m-v2
+suite4m score mu*                bous fp                                                     2.8        2.73     -0.07  AN/suite4m-v2
+suite4m score mu*                cuthunt map                                                 7.5        7.39     -0.11  AN/suite4m-v2
+suite4m score mu*                inflate edge                                                9.8        9.94      0.14  AN/suite4m-v2
+suite4m score mu*                bous map                                                    4.4        4.35     -0.05  AN/suite4m-v2
+suite4m score mu*                cuthunt-q edge                                             15.2       15.31      0.11  AN/suite4m-v2
+suite4m score mu*                inflate map                                                 7.4        7.35     -0.05  AN/suite4m-v2
+suite4m score mu*                bous sensor                                                 8.9        8.96      0.06  AN/suite4m-v2
+suite4m score mu*                inflate-q sensor                                            9.9        9.84     -0.06  AN/suite4m-v2
+suite4m score mu*                inflate-q edge                                             15.5       15.41     -0.09  AN/suite4m-v2
+suite4m tick mult oriented       inflate-q drift                                            1.13       1.142     0.012  AN/suite4m-v2
+suite4m tick mult oriented       inflate-q fp                                               1.28       1.271    -0.009  AN/suite4m-v2
+suite4m tick mult oriented       inflate death                                              1.28       1.272    -0.008  AN/suite4m-v2
+suite4m tick mult oriented       cuthunt-q comms                                            1.24       1.233    -0.007  AN/suite4m-v2
+suite4m tick mult oriented       bous comms                                                 1.26       1.267     0.007  AN/suite4m-v2
+suite4m tick mult oriented       cuthunt map                                                1.17       1.176     0.006  AN/suite4m-v2
+suite4m tick mult oriented       inflate pause                                              1.07       1.065    -0.005  AN/suite4m-v2
+suite4m tick mult oriented       inflate-q comms                                            1.08       1.075    -0.005  AN/suite4m-v2
+suite4m tick mult oriented       bous death                                                 1.34       1.346     0.006  AN/suite4m-v2
+suite4m tick mult oriented       inflate-q sensor                                           1.38       1.385     0.005  AN/suite4m-v2
+suite4m tick mult oriented       inflate comms                                              1.83       1.836     0.006  AN/suite4m-v2
+suite4m tick mult oriented       inflate-q edge                                             1.87       1.865    -0.005  AN/suite4m-v2
+suite4m tick mult |effect|       inflate death                                              1.29       1.281    -0.009  AN/suite4m-v2
+suite4m tick mult |effect|       bous comms                                                 1.28       1.288     0.008  AN/suite4m-v2
+suite4m tick mult |effect|       bous death                                                 1.38       1.387     0.007  AN/suite4m-v2
+suite4m tick mult |effect|       cuthunt obstacles                                          1.23       1.236     0.006  AN/suite4m-v2
+suite4m tick mult |effect|       cuthunt-q obstacles                                        1.28       1.274    -0.006  AN/suite4m-v2
+suite4m tick mult |effect|       inflate-q drift                                            1.37       1.376     0.006  AN/suite4m-v2
+suite4m tick mult |effect|       inflate-q death                                            1.22       1.225     0.005  AN/suite4m-v2
+suite4m tick mult |effect|       inflate turn                                               1.48       1.486     0.006  AN/suite4m-v2
+suite4m tick mult |effect|       bous fp                                                     1.4       1.405     0.005  AN/suite4m-v2
+suite4m tick mult |effect|       inflate-q map                                              1.43       1.435     0.005  AN/suite4m-v2
+suite4m tick mult |effect|       cuthunt-q edge                                             2.05       2.057     0.007  AN/suite4m-v2
+suite4m tick mult |effect|       inflate comms                                              1.83       1.836     0.006  AN/suite4m-v2
+suite4m tick mult |effect|       inflate-q edge                                             1.87       1.865    -0.005  AN/suite4m-v2
+
+== Why numbers move: rows per suite (published analyses ran on the pull of the day)
+  morris-v1   tasks  18900  rows  18713  never ran  187  smoke duplicates  353 (mismatched ticks 0)  problems   104
+  morris-v2   tasks  23100  rows  22239  never ran  861  smoke duplicates  279 (mismatched ticks 0)  problems    77
+  suite-v1    tasks  30576  rows  30576  never ran    0  smoke duplicates  231 (mismatched ticks 0)  problems     8
+  suite3-v1   tasks   8320  rows   8320  never ran    0  smoke duplicates   27 (mismatched ticks 0)  problems   146
+  suite2-v1   tasks  19120  rows  19120  never ran    0  smoke duplicates   84 (mismatched ticks 0)  problems     2
+  suite4-v1   tasks  68000  rows  67789  never ran  211  smoke duplicates  108 (mismatched ticks 0)  problems  3523
+  suite4m-v2  tasks  17065  rows  17065  never ran    0  smoke duplicates    0 (mismatched ticks 0)  problems  2186
+  gapfill-v1  tasks   1720  rows   1720  never ran    0  smoke duplicates  153 (mismatched ticks 0)  problems     0
