@@ -1,0 +1,976 @@
+<title>Testing History</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Every BetterThanBous minefield path-planning test, from the first Claude Artifact sim to the latest Morris rerun.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a field log. Sticky chapter rail on the left (chip strip on phones), one 65ch text column,
+   chart cards up to 960px. Dark theme borrows the original sim's navy. Planner hues come from plasma. */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #e9eef5;
+  --ink: #0e1b2c;
+  --ink-2: #3a4859;
+  --muted: #5f6d80;
+  --line: #d5dde8;
+  --grid: #e4e9f0;
+  --accent: #5a2fc2;
+  --accent-soft: #ece6fb;
+  --lesson: #f1ecfd;
+  --miss: #c0262d;
+  --ok: #217a4b;
+  --limit: #8a5a00;
+  /* planners */
+  --bous: #6e6a80;
+  --sweepband: #1b068d;
+  --inflate: #7e03a8;
+  --cuthunt: #c8417a;
+  --prunesweep: #dd6a2a;
+  --hybrid: #3a4859;
+  /* type */
+  --font-display: "Outfit", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-xs: 0.75rem; --fs-sm: 0.875rem; --fs-md: 1rem; --fs-lg: 1.1875rem; --fs-xl: 1.625rem; --fs-2xl: 2.25rem; --fs-hero: clamp(2.5rem, 6vw, 4rem);
+  /* 8px grid */
+  --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 40px; --s6: 48px; --s8: 64px; --s12: 96px;
+  --radius: 10px;
+  --text-w: 65ch;
+  --chart-w: 960px;
+  --topbar-h: 52px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1626; --surface: #10223a; --surface-2: #17304e; --ink: #e6eef7; --ink-2: #b6c4d4; --muted: #8a9cb2;
+    --line: #23405f; --grid: #1a3352; --accent: #b39dff; --accent-soft: #241d4d; --lesson: #1a2550;
+    --miss: #ff6b6b; --ok: #5fd39a; --limit: #f0b44c;
+    --bous: #a7a3bd; --sweepband: #9aa0ff; --inflate: #b13fd0; --cuthunt: #e5578a; --prunesweep: #fca636; --hybrid: #b6c4d4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1626; --surface: #10223a; --surface-2: #17304e; --ink: #e6eef7; --ink-2: #b6c4d4; --muted: #8a9cb2;
+  --line: #23405f; --grid: #1a3352; --accent: #b39dff; --accent-soft: #241d4d; --lesson: #1a2550;
+  --miss: #ff6b6b; --ok: #5fd39a; --limit: #f0b44c;
+  --bous: #a7a3bd; --sweepband: #9aa0ff; --inflate: #b13fd0; --cuthunt: #e5578a; --prunesweep: #fca636; --hybrid: #b6c4d4;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar-h) + 56px); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 var(--fs-md)/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: var(--fs-2xl); line-height: 1.15; font-weight: 600; }
+h3 { font-size: var(--fs-lg); line-height: 1.3; font-weight: 600; }
+p { margin: 0; }
+.num, .tabnum, table, .stat b, .axis, .viz text { font-variant-numeric: tabular-nums; }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 12px; z-index: 50; }
+.skip:focus { left: 16px; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--topbar-h);
+  display: flex; align-items: center; gap: var(--s2);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font: 600 var(--fs-md)/1 var(--font-display); color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
+.brand span { color: var(--muted); font-weight: 400; }
+.topbar .spacer { flex: 1; }
+#theme-toggle {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 16px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: 500 var(--fs-sm) var(--font-body); cursor: pointer;
+}
+#theme-toggle:hover { border-color: var(--accent); color: var(--ink); }
+#theme-toggle .ic { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+#theme-toggle[data-mode="dark"] .lbl::after { content: "Light"; }
+#theme-toggle[data-mode="light"] .lbl::after { content: "Dark"; }
+
+/* ---------- chip strip (phone) ---------- */
+.chips {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--topbar-h)); z-index: 19;
+  display: none; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips a {
+  flex: none; font: 500 var(--fs-xs)/1 var(--font-mono); padding: 7px 10px; border-radius: 14px; white-space: nowrap;
+  border: 1px solid var(--line); color: var(--ink-2); text-decoration: none; background: var(--surface);
+}
+.chips a.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* ---------- layout ---------- */
+.layout {
+  display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--s5);
+  max-width: calc(var(--chart-w) + 210px + var(--s5) + 64px); margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.rail { position: sticky; top: calc(var(--topbar-h) + 24px); align-self: start; max-height: calc(100vh - var(--topbar-h) - 48px); overflow-y: auto; padding-block: var(--s4); }
+.rail ol { list-style: none; margin: 0; padding: 0; }
+.rail .part { font: 500 var(--fs-xs)/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: var(--s3) 0 var(--s1); }
+.rail .part:first-child { margin-top: 0; }
+.rail a {
+  display: grid; grid-template-columns: 26px 1fr; gap: 4px; padding: 4px 8px; margin-left: -8px; border-radius: 6px;
+  font-size: var(--fs-sm); line-height: 1.35; color: var(--ink-2); text-decoration: none; border-left: 2px solid transparent;
+}
+.rail a .n { font: 500 var(--fs-xs)/1.8 var(--font-mono); color: var(--muted); }
+.rail a:hover { background: var(--surface); color: var(--ink); }
+.rail a.on { color: var(--ink); background: var(--surface); border-left-color: var(--accent); }
+.rail a.on .n { color: var(--accent); }
+main { min-width: 0; padding-block: var(--s4) var(--s12); }
+
+/* ---------- hero ---------- */
+.hero { padding-block: var(--s6) var(--s5); display: grid; gap: var(--s3); }
+.eyebrow { font: 500 var(--fs-xs)/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.eyebrow .sep { opacity: 0.5; padding: 0 0.4em; }
+.hero h1 { font-size: var(--fs-hero); line-height: 1.02; font-weight: 600; letter-spacing: -0.025em; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.thesis { font-size: var(--fs-lg); max-width: var(--text-w); color: var(--ink-2); line-height: 1.55; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); max-width: 720px; }
+.stat { padding: var(--s2) 0; border-top: 2px solid var(--ink); }
+.stat b { display: block; white-space: nowrap; font: 600 var(--fs-xl)/1.1 var(--font-display); }
+.stat > span { font-size: var(--fs-sm); color: var(--muted); }
+
+/* ---------- sections ---------- */
+.block { padding-block: var(--s5); border-top: 1px solid var(--line); display: grid; gap: var(--s3); }
+.part-head { padding-block: var(--s8) var(--s2); display: grid; gap: var(--s1); }
+.part-head .eyebrow { color: var(--accent); }
+.part-head h2 { font-size: var(--fs-xl); font-weight: 500; color: var(--ink-2); }
+.chapter { padding-block: var(--s5) var(--s6); border-top: 1px solid var(--line); display: grid; gap: var(--s3); }
+.chapter > p, .block > p, .prose { max-width: var(--text-w); }
+.chapter > p + p { margin-top: calc(-1 * var(--s1)); }
+.lede { font-size: var(--fs-lg); color: var(--ink-2); }
+.tag { font: 500 var(--fs-xs)/1 var(--font-mono); padding: 3px 6px; border-radius: 4px; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+.tag.bug { background: color-mix(in srgb, var(--miss) 14%, transparent); color: var(--miss); }
+.tag.dead { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
+.pl { font-weight: 600; white-space: nowrap; }
+.pl::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; background: var(--c); }
+.pl.sq::before { border-radius: 2px; }
+.pl.ring::before { background: none; border: 2px solid var(--c); width: 6px; height: 6px; }
+
+/* ---------- cards ---------- */
+.cards { display: grid; gap: var(--s3); max-width: var(--chart-w); }
+.cards.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+.card {
+  margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: var(--s3); display: grid; gap: var(--s2); min-width: 0;
+}
+.card figcaption { display: grid; gap: 4px; }
+.card .sub { font: 400 var(--fs-xs)/1.5 var(--font-mono); color: var(--muted); }
+.chart { min-width: 0; display: grid; gap: var(--s2); }
+.chart:empty { min-height: 120px; background: repeating-linear-gradient(135deg, transparent 0 10px, var(--surface-2) 10px 11px); border-radius: 6px; }
+.replay { min-width: 0; min-height: 160px; }
+.replay:empty { background: var(--surface-2); border-radius: 6px; }
+.viz { display: block; max-width: 100%; height: auto; overflow: visible; font-family: var(--font-body); }
+.scroll-x { overflow-x: auto; max-width: 100%; }
+.scroll-x .viz { max-width: none; }
+.chart-note { font-size: var(--fs-sm); color: var(--muted); max-width: var(--text-w); }
+.chart-error { color: var(--miss); font-size: var(--fs-sm); }
+.no-data { font-size: var(--fs-sm); color: var(--muted); padding: var(--s2); border: 1px dashed var(--line); border-radius: 6px; }
+
+/* svg marks */
+.viz { fill: var(--ink-2); }
+.viz text { font-size: 12px; }
+.axis text { fill: var(--muted); font: 400 11px var(--font-mono); }
+.axis line { stroke: var(--line); }
+.axis .domain { stroke: var(--line); }
+.axis-label { fill: var(--muted) !important; font: 500 11px var(--font-body) !important; }
+.grid line, .grid-axis .tick line { stroke: var(--grid); stroke-width: 1; }
+.grid line.base { stroke: var(--muted); stroke-dasharray: 2 3; }
+.limit line { stroke: var(--limit); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.limit text { fill: var(--limit); font: 500 11px var(--font-mono); }
+.connector { stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.row-label { fill: var(--ink-2); font-size: 12px; }
+.dlabel { fill: var(--ink-2); font-size: 12px; }
+.dlabel.strong { fill: var(--ink); font-weight: 600; }
+.leader { stroke: var(--muted); stroke-width: 1; }
+.val { fill: var(--ink); font: 500 12px var(--font-mono); }
+.val.muted { fill: var(--muted); }
+.cell-text { font: 500 11px var(--font-mono); pointer-events: none; }
+.hot rect, .hot circle:not([fill="transparent"]) { stroke: var(--ink) !important; stroke-width: 2 !important; }
+[tabindex]:focus { outline: none; }
+[tabindex]:focus-visible > rect, [tabindex]:focus-visible > circle { stroke: var(--accent) !important; stroke-width: 2.5 !important; }
+
+/* legends, controls */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--fs-sm); color: var(--ink-2); }
+.lg { display: inline-flex; align-items: center; gap: 6px; }
+.controls { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; background: var(--bg); }
+.seg button {
+  border: 0; background: transparent; color: var(--ink-2); font: 500 var(--fs-sm) var(--font-body);
+  padding: 6px 12px; border-radius: 6px; cursor: pointer; min-height: 32px;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); font-size: var(--fs-sm); color: var(--ink-2); }
+.slider input[type=range] { flex: 1 1 160px; accent-color: var(--accent); min-width: 0; }
+.slider output { font: 500 var(--fs-sm) var(--font-mono); color: var(--ink); min-width: 9ch; }
+.slider .play, .btn {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 6px 14px;
+  font: 500 var(--fs-sm) var(--font-body); cursor: pointer; min-height: 32px;
+}
+.slider .play:hover, .btn:hover { border-color: var(--accent); }
+
+/* numbers disclosure */
+details.numbers { font-size: var(--fs-sm); }
+details.numbers summary { cursor: pointer; color: var(--muted); font: 500 var(--fs-xs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; width: max-content; }
+details.numbers summary:hover { color: var(--ink); }
+.table-wrap { overflow-x: auto; margin-top: var(--s1); max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
+caption { text-align: left; color: var(--muted); padding: 6px 10px; font-size: var(--fs-xs); }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+thead th { position: sticky; top: 0; background: var(--surface-2); color: var(--ink-2); font-weight: 600; z-index: 1; }
+tbody th { font-weight: 500; color: var(--ink); }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-size: var(--fs-xs); }
+details.numbers .note { color: var(--muted); margin-top: 6px; }
+
+/* tooltip + glossary popover */
+.tip, .gpop {
+  position: fixed; z-index: 40; pointer-events: none; max-width: 300px;
+  background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 10px;
+  font: 400 var(--fs-xs)/1.5 var(--font-body); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+.tip b { font-weight: 600; }
+.tip .k { font-family: var(--font-mono); }
+.gpop { pointer-events: auto; display: grid; gap: 2px; font-size: var(--fs-sm); }
+.term { border-bottom: 1px dotted var(--muted); cursor: help; }
+.term:hover, .term:focus-visible { border-bottom-color: var(--accent); color: var(--ink); }
+
+/* lesson + next */
+.lesson {
+  max-width: var(--text-w); background: var(--lesson); border-radius: var(--radius);
+  padding: var(--s2) var(--s3); display: grid; gap: 6px;
+}
+.lesson h3 { font: 600 var(--fs-xs)/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+.lesson p { color: var(--ink); }
+.lesson .bugs { font-size: var(--fs-sm); color: var(--ink-2); }
+.lesson .bugs .tag { margin-right: 6px; }
+.next { display: inline-flex; align-items: baseline; gap: 10px; text-decoration: none; color: var(--ink); max-width: var(--text-w); font: 500 var(--fs-md)/1.4 var(--font-display); }
+.next::before { content: "Next question"; font: 500 var(--fs-xs)/1 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); flex: none; }
+.next span { border-bottom: 1px solid var(--accent); }
+.next:hover span { color: var(--accent); }
+.next::after { content: "\2193"; color: var(--accent); }
+
+/* score formula, picks, lists */
+.formula {
+  max-width: var(--text-w); font: 500 var(--fs-lg)/1.4 var(--font-mono); padding: var(--s3); border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--line); overflow-x: auto; display: grid; gap: var(--s2);
+}
+.formula .eq { white-space: nowrap; color: var(--ink); }
+.formula dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font: 400 var(--fs-sm)/1.5 var(--font-body); color: var(--ink-2); }
+.formula dt { font-family: var(--font-mono); color: var(--ink); }
+.formula dd { margin: 0; }
+.open-list { max-width: var(--text-w); margin: 0; padding-left: 1.2em; display: grid; gap: var(--s1); }
+.open-list li::marker { color: var(--accent); }
+
+/* small multiples */
+.facets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s3) var(--s3); }
+.facets.tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--s2); }
+.facet { min-width: 0; display: grid; gap: 4px; align-content: start; }
+.facet-title { font: 500 var(--fs-xs)/1.4 var(--font-mono); color: var(--ink-2); }
+
+/* current pick strip */
+.pick-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+.pick-strip li { position: relative; min-width: 0; }
+.pick-strip a {
+  display: grid; gap: 4px; align-content: start; height: 100%; padding: 12px 14px 12px 12px; text-decoration: none; color: var(--ink);
+  background: var(--bg); border-radius: 0; min-width: 0;
+}
+.pick-strip li:first-child a { border-radius: 8px 0 0 8px; }
+.pick-strip li:last-child a { border-radius: 0 8px 8px 0; }
+.pick-strip li.now a { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.pick-strip a:hover { background: var(--surface-2); }
+.pick-strip b { font: 600 var(--fs-md)/1.25 var(--font-display); }
+.pk-sw { width: 100%; height: 6px; border-radius: 3px; background: var(--c); }
+.pk-sw.hollow { background: none; border: 2px dashed var(--c); height: 6px; }
+.pk-ch { font: 500 var(--fs-xs)/1.3 var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pk-why { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.4; }
+@media (max-width: 720px) {
+  .pick-strip { grid-template-columns: minmax(0, 1fr); }
+  .pick-strip a { grid-template-columns: 6px 64px minmax(0, 1fr); grid-template-areas: "sw ch b" "sw ch why"; column-gap: 12px; }
+  .pick-strip .pk-sw { grid-area: sw; width: 6px; height: auto; }
+  .pick-strip .pk-sw.hollow { width: 6px; }
+  .pick-strip .pk-ch { grid-area: ch; padding-top: 3px; }
+  .pick-strip b { grid-area: b; }
+  .pick-strip .pk-why { grid-area: why; }
+  .pick-strip li:first-child a { border-radius: 8px 8px 0 0; }
+  .pick-strip li:last-child a { border-radius: 0 0 8px 8px; }
+}
+
+/* ospool sidebar */
+.aside { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); display: grid; gap: var(--s3); margin-top: var(--s6); }
+.aside .card { border: 0; padding: 0; background: transparent; }
+
+/* glossary */
+#glossary details > summary { cursor: pointer; font: 600 var(--fs-lg) var(--font-display); }
+#glossary dl { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 8px 24px; margin: var(--s3) 0 0; max-width: 820px; }
+#glossary dt { font-weight: 600; font-family: var(--font-display); }
+#glossary dd { margin: 0; color: var(--ink-2); }
+footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm); border-top: 1px solid var(--line); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rail { display: none; }
+  .chips { display: flex; }
+  html { scroll-padding-top: calc(var(--topbar-h) + 64px); }
+}
+@media (max-width: 560px) {
+  :root { --fs-2xl: 1.75rem; --fs-xl: 1.375rem; --fs-lg: 1.0625rem; }
+  .card { padding: var(--s2); }
+  .stats { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stat { display: flex; align-items: baseline; gap: 12px; padding: 12px 0; }
+  .aside { padding: var(--s2); }
+  #glossary dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  #glossary dd { margin-bottom: var(--s1); }
+  .brand span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+@media (forced-colors: active) { .pl::before { forced-color-adjust: none; } }
+</style>
+
+<a class="skip" href="#main">Skip to the story</a>
+<header class="topbar">
+  <a class="brand" href="#top">BetterThanBous <span>testing history</span></a>
+  <span class="spacer"></span>
+  <button id="theme-toggle" type="button" aria-label="Switch theme"><span class="ic" aria-hidden="true"></span><span class="lbl"></span></button>
+</header>
+
+<nav class="chips" aria-label="Chapters">
+  <a href="#top">Start</a>
+  <a href="#ch-0">0 Artifact</a><a href="#ch-1">1 Simple sim</a><a href="#ch-2">2 Tuning</a><a href="#ch-3">3 Confounder</a><a href="#ch-4">4 Rounds</a>
+  <a href="#ch-5">5 Morris</a><a href="#ch-6">6 suite-v1</a><a href="#ch-7">7 Hybrid</a><a href="#ch-10">10 suite2</a>
+  <a href="#ch-8">8 2027 rules</a><a href="#ch-9">9 suite3</a><a href="#ch-11">11 Fix-ups</a><a href="#ch-12">12 suite4</a><a href="#ch-13">13 Drift bugs</a><a href="#ch-14">14 Morris rerun</a>
+  <a href="#ch-15">15 Now</a><a href="#ospool">OSPool</a><a href="#glossary">Glossary</a>
+</nav>
+
+<div class="layout">
+<nav class="rail" aria-label="Chapters">
+  <ol>
+    <li class="part">Overview</li>
+    <li><a href="#top"><span class="n">··</span>Start</a></li>
+    <li><a href="#story"><span class="n">··</span>How each test led to the next</a></li>
+    <li class="part">1 · Local rounds</li>
+    <li><a href="#ch-0"><span class="n">0</span>The Artifact sim</a></li>
+    <li><a href="#ch-1"><span class="n">1</span>Inflate vs a lawnmower</a></li>
+    <li><a href="#ch-2"><span class="n">2</span>Tuning Inflate</a></li>
+    <li><a href="#ch-3"><span class="n">3</span>The confounder</a></li>
+    <li><a href="#ch-4"><span class="n">4</span>New planners</a></li>
+    <li class="part">2 · Screening</li>
+    <li><a href="#ch-5"><span class="n">5</span>Morris v1 and v2</a></li>
+    <li class="part">3 · Mapping winners</li>
+    <li><a href="#ch-6"><span class="n">6</span>suite-v1</a></li>
+    <li><a href="#ch-7"><span class="n">7</span>The lane hybrid</a></li>
+    <li><a href="#ch-10"><span class="n">10</span>suite2</a></li>
+    <li class="part">4 · Real world</li>
+    <li><a href="#ch-8"><span class="n">8</span>The 2027 rules</a></li>
+    <li><a href="#ch-9"><span class="n">9</span>suite3</a></li>
+    <li><a href="#ch-11"><span class="n">11</span>Fix-up afternoon</a></li>
+    <li><a href="#ch-12"><span class="n">12</span>suite4</a></li>
+    <li><a href="#ch-13"><span class="n">13</span>Drift bug hunt</a></li>
+    <li><a href="#ch-14"><span class="n">14</span>Morris rerun</a></li>
+    <li class="part">Epilogue</li>
+    <li><a href="#ch-15"><span class="n">15</span>Where it stands</a></li>
+    <li><a href="#ospool"><span class="n">··</span>OSPool notes</a></li>
+    <li><a href="#glossary"><span class="n">··</span>Glossary</a></li>
+  </ol>
+</nav>
+
+<main id="main">
+<!-- ================= HERO ================= -->
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <p class="eyebrow">IARC Mission 10<span class="sep">/</span>minefield path planning<span class="sep">/</span>Nov 21 to 23, 2026</p>
+  <h1 id="hero-title">Better than <em>bous</em>?</h1>
+  <p class="thesis">Three days of tests asked whether a smarter planner can beat a plain lawnmower sweep at finding a safe walking path across a minefield. The short answer: no planner wins everywhere, and queued Inflate holds up best when everything goes wrong.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>The tests grew from <span data-n="hero.minRuns" data-fmt="int"></span> runs on a laptop to <span data-n="hero.maxRuns" data-fmt="int"></span> in one go</h3>
+      <p class="sub">One column per test on a real time axis (CST). Height is runs. Click a column to jump to its chapter.</p>
+    </figcaption>
+    <div class="chart" id="chart-hero-timeline"></div>
+  </figure>
+  <div class="stats">
+    <div class="stat"><b data-n="hero.runs" data-fmt="int"></b><span>runs on OSPool, a shared national computer pool</span></div>
+    <div class="stat"><b><span data-n="hero.hours" data-fmt="int"></span> h</b><span>of useful CPU time, one CPU per job</span></div>
+    <div class="stat"><b>3 days</b><span>from the first local benchmark to the Morris rerun</span></div>
+  </div>
+</section>
+
+<!-- ================= STORY GRAPH ================= -->
+<section class="block" id="story" aria-labelledby="story-title">
+  <p class="eyebrow">Overview</p>
+  <h2 id="story-title">How did each test lead to the next?</h2>
+  <p class="prose">Every test answered one question and raised the next. The main chain runs left to right. Dead ends are grey, and bug fixes hang below the test that exposed them.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Seven OSPool suites and five local rounds, each prompted by the one before</h3>
+      <p class="sub">Click a node to jump to its chapter.</p>
+    </figcaption>
+    <div class="chart" id="chart-story-graph"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>The recommended planner changed four times</h3>
+      <p class="sub">What we would have picked after each chapter.</p>
+    </figcaption>
+    <div class="chart" id="chart-current-pick"></div>
+  </figure>
+</section>
+
+<!-- ================= PART 1 ================= -->
+<header class="part-head" id="part-1">
+  <p class="eyebrow">Part 1 · Nov 21 · on a laptop</p>
+  <h2>Local rounds</h2>
+</header>
+
+<section id="ch-0" class="chapter" aria-labelledby="ch-0-title">
+  <p class="eyebrow">Chapter 0<span class="sep">/</span>before Nov 21<span class="sep">/</span>Claude Artifact<span class="sep">/</span>no saved runs</p>
+  <h2 id="ch-0-title">Where did this start?</h2>
+  <p class="lede">It started as a Claude Artifact: a browser sim of the real field, 40 <span class="term" data-term="cell">cells</span> wide and 150 long, with three planners racing to find a safe path.</p>
+  <p>The Artifact's sensor was noisy and probabilistic, scanning was twice as slow as flying, and drones could move diagonally. Inflate looked strong in it. The Artifact kept no benchmark numbers, so nothing on this page compares against it directly.</p>
+  <p>The goal never changed. Four drones scan the field so a person can walk from one end to the other. The walk must keep as far from every mine as possible, which is the path's <span class="term" data-term="clearance">clearance</span>. On the map below the widest path has clearance <span data-n="r.c1k4" data-fmt="int"></span> with 4-way moves and <span data-n="r.c1k8" data-fmt="int"></span> with 8-way moves.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>The widest safe path is what's left when you grow every mine until start and finish disconnect</h3>
+      <p class="sub">Interactive: drag k on a real mine map. 40x150 field.</p>
+    </figcaption>
+    <div class="replay" id="replay-C1"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>The job is narrower than mapping the field. You only need to scan enough to prove how wide the best path is. Inflate's whole idea is to scan only the cells that decide that width.</p>
+  </aside>
+  <a class="next" href="#ch-1"><span>Does Inflate still win in a simpler sim we can check exactly?</span></a>
+</section>
+
+<section id="ch-1" class="chapter" aria-labelledby="ch-1-title">
+  <p class="eyebrow">Chapter 1<span class="sep">/</span>Nov 21, 15:00 to 16:00<span class="sep">/</span>local<span class="sep">/</span><span data-n="c1.seeds" data-fmt="int"></span> seeds, 40x150</p>
+  <h2 id="ch-1-title">Does Inflate beat a lawnmower?</h2>
+  <p class="lede">We rebuilt the sim to be simple and exact. Sensing was perfect over a 3x3 block, drones moved in 4 directions, and the true <span class="term" data-term="optimal">optimal path</span> came from iterative A* search.</p>
+  <p>On maps with 2.25% mines, <span class="pl ring term" data-term="bous" style="--c: var(--bous)">bous</span> proved the path in <span data-n="c1.bous" data-fmt="int"></span> <span class="term" data-term="tick">ticks</span>. <span class="pl term" data-term="inflate" style="--c: var(--inflate)">Inflate</span> needed <span data-n="c1.inflate" data-fmt="int"></span>. Inflate found the optimal path on every seed, though, and bous on only <span data-n="c1.bousOpt" data-fmt="int"></span> of <span data-n="c1.seeds" data-fmt="int"></span>.</p>
+  <div class="cards two">
+    <figure class="card">
+      <figcaption>
+        <h3>bous proves the path faster than Inflate</h3>
+        <p class="sub">Mean ticks to proof, three map kinds, <span data-n="c1.seeds" data-fmt="int"></span> seeds each, 40x150.</p>
+      </figcaption>
+      <div class="chart" id="chart-ch1-bench"></div>
+    </figure>
+    <figure class="card">
+      <figcaption>
+        <h3>Inflate always finds the optimal path; bous half the time</h3>
+        <p class="sub">Seeds where the declared path was optimal.</p>
+      </figcaption>
+      <div class="chart" id="chart-ch1-optimal"></div>
+    </figure>
+  </div>
+  <figure class="card">
+    <figcaption>
+      <h3>A turn penalty hurts Inflate far more than bous</h3>
+      <p class="sub">Mean ticks with turns free and with a <span class="term" data-term="turn">turn penalty</span> of 2 ticks.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch1-turn"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>The proof finishes when the optimistic and pessimistic maps agree</h3>
+      <p class="sub">Interactive: scrub through one run. Unseen cells as clear (upper bound) vs unseen cells as mines (lower bound).</p>
+    </figcaption>
+    <div class="replay" id="replay-C2"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>When each cell needs one look, a lawnmower is hard to beat. It never spends a move deciding where to go. Inflate zigzags, so a 2-tick turn penalty made it <span data-n="c1.turnInfPct" data-fmt="pct"></span> slower and bous only <span data-n="c1.turnBousPct" data-fmt="pct"></span>.</p>
+  </aside>
+  <a class="next" href="#ch-2"><span>Can tuning Inflate close the gap?</span></a>
+</section>
+
+<section id="ch-2" class="chapter" aria-labelledby="ch-2-title">
+  <p class="eyebrow">Chapter 2<span class="sep">/</span>Nov 21, 17:00 to 18:00<span class="sep">/</span>local<span class="sep">/</span><span data-n="c2.configs" data-fmt="int"></span> configs, <span data-n="c2.runs" data-fmt="int"></span> runs</p>
+  <h2 id="ch-2-title">Can tuning close the gap?</h2>
+  <p class="lede">We ran every combination of Inflate's settings: <span data-n="c2.configs" data-fmt="int"></span> configurations, 10 seeds each, on two mine densities.</p>
+  <p>The best configuration took <span data-n="c2.bestInf" data-fmt="f1"></span> ticks at 2.25% mines. bous took <span data-n="c2.bous" data-fmt="f1"></span>, so even tuned Inflate was <span data-n="c2.gap225" data-fmt="pct"></span> slower, and <span data-n="c2.gap5" data-fmt="pct"></span> slower at 5%. Scoring legs by travel distance beat the Artifact's scoring in every matched pair. Holding a path between replans changed nothing, and the side weight was noise.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>None of the <span data-n="c2.configs" data-fmt="int"></span> Inflate configurations reaches bous</h3>
+      <p class="sub">Each dot is one configuration's mean ticks over 10 seeds. Log scale. 40x75 field.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch2-grid361"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Re-run on today's code, the early grids tell the same story</h3>
+      <p class="sub">gapfill-v1 re-ran the 24-config grid, the side-weight grid and the map halves on OSPool. Original numbers from the session log where saved.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch2-gapfill"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>Tuning moved Inflate by tens of ticks. The gap to bous is hundreds. Under perfect sensing the gap is built into the method, not its settings.</p>
+    <p class="bugs"><span class="tag bug">bug fixed</span> Parked drones could hang a run forever.</p>
+  </aside>
+  <a class="next" href="#ch-3"><span>So why did Inflate win in the Artifact?</span></a>
+</section>
+
+<section id="ch-3" class="chapter" aria-labelledby="ch-3-title">
+  <p class="eyebrow">Chapter 3<span class="sep">/</span>Nov 21, about 21:00<span class="sep">/</span>local<span class="sep">/</span>10 seeds, 40x75</p>
+  <h2 id="ch-3-title">Which Artifact setting flips the winner?</h2>
+  <p class="lede">We copied the Artifact's sensing into the simple sim, then switched its settings off one at a time.</p>
+  <p>With all of them on, bous took <span data-n="c3.allBous" data-fmt="int"></span> ticks and Inflate <span data-n="c3.allInf" data-fmt="int"></span>. Dropping the rule that every cell needs two <span class="term" data-term="pass">passes</span> flipped it back: bous <span data-n="c3.no2Bous" data-fmt="int"></span>, Inflate <span data-n="c3.no2Inf" data-fmt="int"></span>. The <span class="term" data-term="hit">hit rate</span> on its own barely moved either planner.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Only the 2-pass rule flips the winner</h3>
+      <p class="sub">Mean ticks with the full Artifact preset and with one setting removed. 40x75 field, 10 seeds.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch3-ablation"></div>
+  </figure>
+  <p>The replay shows one seed. With a 1-pass sensor bous proves the path in <span data-n="r.r1b1" data-fmt="int"></span> ticks and Inflate in <span data-n="r.r1i1" data-fmt="int"></span>. With a 2-pass sensor bous needs <span data-n="r.r1b2" data-fmt="int"></span> and Inflate only <span data-n="r.r1i2" data-fmt="int"></span>. Both 2-pass runs declare width <span data-n="r.r1decl" data-fmt="int"></span> when the true width is <span data-n="r.r1true" data-fmt="int"></span>: two passes at a 90% hit rate can still miss a mine.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>With a 2-pass sensor, bous must fly the field twice; Inflate re-reads only what matters</h3>
+      <p class="sub">Recorded from the real sim. Toggle the sensor; both players stay in sync.</p>
+    </figcaption>
+    <div class="replay" id="replay-R1"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>Passes per cell decide the winner. A lawnmower pays for every pass across the whole field, while Inflate pays only where the answer is still open. We added <span class="pl sq term" data-term="sweepband" style="--c: var(--sweepband)">sweepband</span> to test the middle ground: one sweep, then re-fly only the best path's band.</p>
+  </aside>
+  <a class="next" href="#ch-4"><span>Can a new planner do better than both?</span></a>
+</section>
+
+<section id="ch-4" class="chapter" aria-labelledby="ch-4-title">
+  <p class="eyebrow">Chapter 4<span class="sep">/</span>Nov 21, 21:00 to 22:00<span class="sep">/</span>local<span class="sep">/</span><span data-n="c4.runs" data-fmt="int"></span> runs, 40x75</p>
+  <h2 id="ch-4-title">Can new planners do better?</h2>
+  <p class="lede">Two local rounds added <span class="pl term" data-term="prunesweep" style="--c: var(--prunesweep)">prunesweep</span>, a focused variant of it, and <span class="pl term" data-term="cuthunt" style="--c: var(--cuthunt)">cuthunt</span>. New maps came too: mine density ramps and lines of mines with gaps.</p>
+  <p>Prunesweep beat bous on uniform maps, <span data-n="c4.pruneU225" data-fmt="f1"></span> ticks against <span data-n="c4.bousU225" data-fmt="f1"></span> at 2.25% with perfect sensing. With the Artifact's sensing, bous fell far behind and Inflate moved up, but a prunesweep variant still led on most maps.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>A prunesweep variant is fastest in <span data-n="c4.pruneWins" data-fmt="int"></span> of <span data-n="c4.combos" data-fmt="int"></span> map and sensing pairs</h3>
+      <p class="sub">Mean ticks per map. Round 2 added the new planners; round 1 compared Inflate variants. Toggle the round and the sensing.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch4-rounds"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Inflate spends most of its scans re-reading cells it has seen</h3>
+      <p class="sub">Share of drone time spent scanning new cells, flying blind (travel without scanning) and re-reading seen cells. Uniform 2.25%.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch4-drone-time"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Prunesweep skips every cell that can't change the answer</h3>
+      <p class="sub">Recorded from the real sim: the shaded cells are the ones prunesweep still considers relevant.</p>
+    </figcaption>
+    <div class="replay" id="replay-R5"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>Where drone time goes explains the ranking. With perfect sensing Inflate re-read seen cells on <span data-n="c4.infWasted" data-fmt="pct"></span> of its scans and bous on <span data-n="c4.bousWasted" data-fmt="pct"></span>. That is pure waste when one look is enough.</p>
+  </aside>
+  <a class="next" href="#ch-5"><span>With this many settings, which ones actually matter?</span></a>
+</section>
+
+<!-- ================= PART 2 ================= -->
+<header class="part-head" id="part-2">
+  <p class="eyebrow">Part 2 · Nov 21, night · OSPool</p>
+  <h2>Screening</h2>
+</header>
+
+<section id="ch-5" class="chapter" aria-labelledby="ch-5-title">
+  <p class="eyebrow">Chapter 5<span class="sep">/</span>Nov 21, 22:11<span class="sep">/</span>OSPool<span class="sep">/</span><span data-n="c5.runs" data-fmt="int"></span> runs, 40x75</p>
+  <h2 id="ch-5-title">Which settings matter?</h2>
+  <p class="lede">A dozen factors are too many to grid. <span class="term" data-term="morris">Morris screening</span> ranks them with far fewer runs, so we moved the work to <span class="term" data-term="ospool">OSPool</span>.</p>
+  <p>Passes per cell came out on top, both for bous on its own and for the gap between Inflate and bous. The hit rate came out small. Two of Inflate's own settings, how it shares work and how far it inflates, mattered mostly together.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Passes per cell dominates every other factor</h3>
+      <p class="sub">Morris effect size (ring) and signed mean effect (dot) per factor. Pick the output to rank by.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch5-morris"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>The sensor matters more than any planner setting. Inflate's sharing and inflation settings interact, so tuning one at a time misleads.</p>
+    <p class="bugs"><span class="tag bug">bugs fixed</span> <span class="term" data-term="livelock">Livelocks</span>, a footprint hard-coded to 3x3, and crashes on old OSPool CPUs.</p>
+  </aside>
+  <a class="next" href="#ch-6"><span>Where in that space does each planner win?</span></a>
+</section>
+
+<!-- ================= PART 3 ================= -->
+<header class="part-head" id="part-3">
+  <p class="eyebrow">Part 3 · Nov 21 to 22 · OSPool</p>
+  <h2>Mapping winners</h2>
+</header>
+
+<section id="ch-6" class="chapter" aria-labelledby="ch-6-title">
+  <p class="eyebrow">Chapter 6<span class="sep">/</span>Nov 21, 23:21<span class="sep">/</span>OSPool<span class="sep">/</span><span data-n="c6.runs" data-fmt="int"></span> runs, 40x75</p>
+  <h2 id="ch-6-title">Where does each planner win?</h2>
+  <p class="lede">suite-v1 crossed map kind, <span class="term" data-term="sight">sight</span> and sensor into <span data-n="c6.worlds" data-fmt="int"></span> <span class="term" data-term="world">worlds</span> and ran all five planners on the same 20 <span class="term" data-term="seed">seeds</span> in each.</p>
+  <p>Prunesweep won <span data-n="c6.winPrune" data-fmt="int"></span> worlds, Inflate <span data-n="c6.winInf" data-fmt="int"></span>, cuthunt <span data-n="c6.winCut" data-fmt="int"></span> and sweepband <span data-n="c6.winSweep" data-fmt="int"></span>. In the other <span data-n="c6.ties" data-fmt="int"></span>, bous and sweepband tied exactly: with one pass per cell they fly the same route.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Prunesweep owns cheap sensors, Inflate expensive ones</h3>
+      <p class="sub">One tile per world, coloured by the fastest planner. Hover a tile for the runner-up.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch6-winners"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>When one pass is enough, prunesweep wins. When cells need several, Inflate wins. Walls of mines with gaps favour cuthunt. No planner is safe to pick blind.</p>
+  </aside>
+  <a class="next" href="#ch-7"><span>Could one planner switch strategies mid-run?</span></a>
+</section>
+
+<section id="ch-7" class="chapter" aria-labelledby="ch-7-title">
+  <p class="eyebrow">Chapter 7<span class="sep">/</span>Nov 22, 00:20 to 00:47<span class="sep">/</span>local<span class="sep">/</span><span data-n="c7.runs" data-fmt="int"></span> runs<span class="sep">/</span>dead end</p>
+  <h2 id="ch-7-title">Can a hybrid get the best of both?</h2>
+  <p class="lede">The lane hybrid flew prunesweep's lanes and used Inflate's targeting in the same run.</p>
+  <p>It was slower than both parents with <span data-n="c7.lostBoth" data-fmt="int"></span> of the <span data-n="c7.sensors" data-fmt="int"></span> sensors we tried. With the most expensive one, three passes at a third of the speed, it took <span data-n="c7.hybExp" data-fmt="int"></span> ticks. That just beat prunesweep's <span data-n="c7.pruneExp" data-fmt="int"></span> and was far behind Inflate's <span data-n="c7.infExp" data-fmt="int"></span>.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>The hybrid never beats Inflate and only once beats prunesweep</h3>
+      <p class="sub">Mean ticks for five sensors, from 1 pass at full speed to 3 passes at a third of the speed. Round 3, 40x75 field, 20 seeds per map.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch7-hybrid"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>Mixing the two inside one run did not pay. Picking one planner up front from the sensor type is simpler, and suite2 later showed it comes close to the best possible.</p>
+  </aside>
+  <a class="next" href="#ch-10"><span>On the full field, which planner is the safest default?</span></a>
+</section>
+
+<section id="ch-10" class="chapter" aria-labelledby="ch-10-title">
+  <p class="eyebrow">Chapter 10<span class="sep">/</span>Nov 22, 13:51, ten minutes after suite3<span class="sep">/</span>OSPool<span class="sep">/</span><span data-n="c10.runs" data-fmt="int"></span> runs, 40x150</p>
+  <h2 id="ch-10-title">Which planner is the safest default?</h2>
+  <p class="lede">suite2 moved to the full 40 by 150 field and ran <span data-n="c10.worlds" data-fmt="int"></span> worlds three ways: turns free, a turn penalty of 3 ticks, and the worlds where each planner did worst.</p>
+  <p>With turns free, Inflate won <span data-n="c10.hInfWins" data-fmt="int"></span> of <span data-n="c10.worlds" data-fmt="int"></span> worlds at <span data-n="c10.hInfMean" data-fmt="x"></span> the best time on average (its <span class="term" data-term="ratio">ratio to best</span>). The turn penalty flipped it. Prunesweep won <span data-n="c10.tPruneWins" data-fmt="int"></span> at <span data-n="c10.tPruneMean" data-fmt="x"></span>, and Inflate fell to <span data-n="c10.tInfMean" data-fmt="x"></span>, with a worst case of <span data-n="c10.tInfWorst" data-fmt="x"></span>.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Turn cost decides between Inflate and prunesweep</h3>
+      <p class="sub">One tile per world, coloured by the fastest planner. Toggle the turn penalty.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch10-winners"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Prunesweep's bad days are the mildest</h3>
+      <p class="sub">Mean and worst ratio to the best planner per world. Log scale; 1x is the best.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch10-ratios"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>On the worst-case worlds prunesweep's worst ratio was <span data-n="c10.wPruneWorst" data-fmt="x"></span>, against <span data-n="c10.wBousWorst" data-fmt="x"></span> for bous and <span data-n="c10.wInfWorst" data-fmt="x"></span> for Inflate. That made it the default. With turns free, a fixed switch on sensor type (prunesweep for one-pass sensors, Inflate otherwise) would have averaged <span data-n="c10.switchMean" data-fmt="x"></span>, worst <span data-n="c10.switchWorst" data-fmt="x"></span>.</p>
+  </aside>
+  <a class="next" href="#ch-8"><span>What changes under the real 2027 rules?</span></a>
+</section>
+
+<!-- ================= PART 4 ================= -->
+<header class="part-head" id="part-4">
+  <p class="eyebrow">Part 4 · Nov 22 to 23 · the 2027 rules</p>
+  <h2>Real world</h2>
+</header>
+
+<section id="ch-8" class="chapter" aria-labelledby="ch-8-title">
+  <p class="eyebrow">Chapter 8<span class="sep">/</span>Nov 22, 01:00 to 02:00<span class="sep">/</span>design work<span class="sep">/</span>no runs</p>
+  <h2 id="ch-8-title">What do the 2027 rules change?</h2>
+  <p class="lede">The real competition does not ask for a proof. It scores whatever path the team declares, and the clock stops at 7 minutes.</p>
+  <p>The rules also ban RTK positioning, so drones drift, and they allow only onboard computing, so links between drones are thin. We built eight real-world additions into the sim in parallel, from drone failures to wind.</p>
+  <div class="formula" role="figure" aria-label="IARC score formula">
+    <div class="eq">score = 150000 · W / [ (1 + B) · L · (1 + 7A) ]</div>
+    <dl>
+      <dt>W</dt><dd>narrowest width of the declared path, in feet</dd>
+      <dt>L</dt><dd>path length along its centreline, in feet</dd>
+      <dt>A</dt><dd>flight minutes until the answer, at most 7</dd>
+      <dt>B</dt><dd>missed mines inside the path; one halves the score</dd>
+    </dl>
+  </div>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>Speed now matters through a hard deadline of about 1,200 ticks, and a single missed mine costs half the score. From here on, every chart that shows time also shows the 7-minute limit, and many show the <span class="term" data-term="score">IARC score</span> of the <span class="term" data-term="deadline">deadline answer</span>.</p>
+  </aside>
+  <a class="next" href="#ch-9"><span>Which real-world problem hurts each planner most?</span></a>
+</section>
+
+<section id="ch-9" class="chapter" aria-labelledby="ch-9-title">
+  <p class="eyebrow">Chapter 9<span class="sep">/</span>Nov 22, 13:41<span class="sep">/</span>OSPool<span class="sep">/</span><span data-n="c9.runs" data-fmt="int"></span> runs, 40x150</p>
+  <h2 id="ch-9-title">Which real-world problem hurts most?</h2>
+  <p class="lede">suite3 switched on one real-world setting at a time, at rising levels, for four planners and two sensors. That is a <span class="term" data-term="dose">dose-response</span> test.</p>
+  <p>Limited comms hit Inflate hardest. With reports every 10 ticks, its score fell to <span data-n="c9.commsInf" data-fmt="int"></span> while prunesweep kept <span data-n="c9.commsPrune" data-fmt="int"></span>. With a realistic <span class="term" data-term="weakedge">weak footprint edge</span>, no planner proved a path inside 7 minutes. One cell of <span class="term" data-term="drift">drift</span> left missed mines in the declared paths.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Each real-world setting slows the planners by a different amount</h3>
+      <p class="sub">Mean ticks to proof at each level, one line per planner. Log scale. Toggle the sensor.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch9-dose"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>One-off settings: most cost little, comms and the weak edge cost a lot</h3>
+      <p class="sub">Score at the 7-minute limit for settings tested at a single level.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch9-oneoff"></div>
+  </figure>
+  <p>In the replay, with reports every 10 ticks, Inflate needs <span data-n="r.r2inf" data-fmt="int"></span> ticks to prove the path and queued Inflate <span data-n="r.r2q" data-fmt="int"></span>.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>With reports every 10 ticks, Inflate's drones sit idle; queued Inflate's keep flying</h3>
+      <p class="sub">Recorded from the real sim: reports every 10 ticks, 30% lost, 3 ticks late.</p>
+    </figcaption>
+    <div class="replay" id="replay-R2"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>Inflate depends on fresh reports. When they arrive late, each drone finishes its one leg and waits. Drift is worse in a different way: it puts mines in the wrong cells, so a proven path can still cross one.</p>
+    <p class="bugs"><span class="tag bug">bug found</span> Rare <span class="term" data-term="hang">hangs</span>, fixed in chapter 11.</p>
+  </aside>
+  <a class="next" href="#ch-11"><span>Can these failures be fixed?</span></a>
+</section>
+
+<section id="ch-11" class="chapter" aria-labelledby="ch-11-title">
+  <p class="eyebrow">Chapter 11<span class="sep">/</span>Nov 22, 16:00 to 21:00<span class="sep">/</span>local</p>
+  <h2 id="ch-11-title">Can the real-world failures be fixed?</h2>
+  <p class="lede">One afternoon went to fixes: the rare hangs, a queued Inflate, and a second drift model.</p>
+  <p><span class="pl term" data-term="queued" style="--c: var(--inflate)">Queued Inflate</span> gives each drone a few legs plus spares, so a slow link no longer stalls it. For drift we tried three fixes. Spreading belief over nearby cells did not help, and neither did tracking candidate mines. A safety <span class="term" data-term="margin">margin</span> around every recorded mine helped in one case.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>A 1-cell margin removes missed mines only under faulty RTK</h3>
+      <p class="sub">Missed mines against score, from no fix to margin 1 to margin 2, by drift size.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch11-drift"></div>
+  </figure>
+  <p>With 1-cell faulty-RTK drift and no margin, prunesweep's declared path was unsafe on <span data-n="r.r4no" data-fmt="int"></span> of <span data-n="r.r4seeds" data-fmt="int"></span> seeds: it claimed more room than there was, with real mines inside the band. With a 1-cell margin it was unsafe on <span data-n="r.r4m" data-fmt="int"></span>.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Drift moves the readings; the margin covers the error</h3>
+      <p class="sub">Recorded from the real sim: believed vs true drone positions, with and without margin 1.</p>
+    </figcaption>
+    <div class="replay" id="replay-R4"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>A margin of 1 cell fixes short <span class="term" data-term="rtk">faulty RTK</span> spells. <span class="term" data-term="alwayson">Always-on drift</span> of a cell or more has no fix in this sim yet.</p>
+    <p class="bugs"><span class="tag bug">bugs fixed</span> Hangs from suite3; a stress test of 240 runs finished clean.</p>
+  </aside>
+  <a class="next" href="#ch-12"><span>Do the fixes hold with everything switched on at once?</span></a>
+</section>
+
+<section id="ch-12" class="chapter" aria-labelledby="ch-12-title">
+  <p class="eyebrow">Chapter 12<span class="sep">/</span>Nov 22, 21:49<span class="sep">/</span>OSPool<span class="sep">/</span><span data-n="c12.runs" data-fmt="int"></span> runs, 40x150</p>
+  <h2 id="ch-12-title">What happens with everything at once?</h2>
+  <p class="lede">suite4 was the biggest test: <span data-n="c12.runs" data-fmt="int"></span> runs with 100 seeds per world, in four parts.</p>
+  <p>Parts S and ST repeated suite2's clean worlds with five times the seeds. Inflate won <span data-n="c12.sInfWins" data-fmt="int"></span> with turns free, and prunesweep <span data-n="c12.stPruneWins" data-fmt="int"></span> with a turn penalty. Part Q tuned queued Inflate's QUEUE (legs held) and FALLBACK (spare legs). Part M, a Morris screen with everything on, was unusable because of drift bugs.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>With 100 seeds, the suite2 winners hold</h3>
+      <p class="sub">One tile per world, coloured by the fastest planner. Toggle the turn penalty.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch12-winners"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Ratios to the best barely move from suite2</h3>
+      <p class="sub">Mean and worst ratio to the best planner per world, turns free and turn penalty 3.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch12-ratios"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Spare legs, not a longer queue, rescue Inflate under slow comms</h3>
+      <p class="sub">Score at the 7-minute limit for each QUEUE and FALLBACK pair.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch12-queue-heatmap"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Queued Inflate keeps its score as reports slow down</h3>
+      <p class="sub">Score at the 7-minute limit against the time between reports.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch12-comms"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>With reports every 20 ticks, plain Inflate scored <span data-n="c12.q1f0" data-fmt="int"></span>. With 12 spare legs it scored <span data-n="c12.q1f12" data-fmt="int"></span>. FALLBACK is the lever.</p>
+    <p class="bugs"><span class="tag bug">bugs found</span> Part M runs crossed mines and hung under drift.</p>
+  </aside>
+  <a class="next" href="#ch-13"><span>Why did part M break?</span></a>
+</section>
+
+<section id="ch-13" class="chapter" aria-labelledby="ch-13-title">
+  <p class="eyebrow">Chapter 13<span class="sep">/</span>Nov 23, 00:28 to 04:50<span class="sep">/</span>local<span class="sep">/</span>4 agents in parallel</p>
+  <h2 id="ch-13-title">Why did part M break?</h2>
+  <p class="lede">Four agents hunted the bugs at once. The worst one was simple: under drift, a clean reading could land on a known obstacle and erase it.</p>
+  <p>With the obstacle gone, declared paths walked straight through tree trunks. That is a walk crossing. The fixes removed every walk crossing in the test set and turned most hangs into runs that were slow but finished.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>The fixes cut walk crossings from <span data-n="c13.walkBefore" data-fmt="int"></span> to <span data-n="c13.walkAfter" data-fmt="int"></span></h3>
+      <p class="sub">Problem runs in the Morris screen before (suite4 part M) and after (the rerun).</p>
+    </figcaption>
+    <div class="chart" id="chart-ch13-bugs"></div>
+  </figure>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>A sim bug can look exactly like a planner weakness. Part M's rankings would have blamed the planners for crossings the sim caused.</p>
+  </aside>
+  <a class="next" href="#ch-14"><span>With the bugs fixed, what matters most?</span></a>
+</section>
+
+<section id="ch-14" class="chapter" aria-labelledby="ch-14-title">
+  <p class="eyebrow">Chapter 14<span class="sep">/</span>Nov 23, 12:18<span class="sep">/</span>OSPool<span class="sep">/</span><span data-n="c14.runs" data-fmt="int"></span> runs, 40x150</p>
+  <h2 id="ch-14-title">With the bugs fixed, what matters most?</h2>
+  <p class="lede">We reran the Morris screen with every real-world factor in play.</p>
+  <p>Most runs scored 0 at the 7-minute limit. The weak footprint edge was the biggest single factor for the sweeping planners, and limited comms the biggest for plain Inflate. Queued Inflate barely noticed slow comms.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>The weak edge slows sweeps most; slow comms slow plain Inflate most</h3>
+      <p class="sub">Time multiplier per factor and planner. Toggle ticks or score.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch14-heatmap"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Queued Inflate ranks first under combined realism</h3>
+      <p class="sub">Geometric mean and 90th percentile of the ratio to the best planner, plus how often each was fastest.</p>
+    </figcaption>
+    <div class="chart" id="chart-ch14-ranking"></div>
+  </figure>
+  <p>With a weak footprint edge, prunesweep proved no path within <span data-n="r.r3cut" data-fmt="int"></span> ticks on any of the <span data-n="r.r3seeds" data-fmt="int"></span> seeds we screened. On the seed shown, Inflate finishes in <span data-n="r.r3inf" data-fmt="int"></span>.</p>
+  <div class="cards two">
+    <figure class="card">
+      <figcaption>
+        <h3>An edge reading is worth a fraction of a centre reading</h3>
+        <p class="sub">The 3x3 footprint with a weak edge.</p>
+      </figcaption>
+      <div class="replay" id="replay-C3"></div>
+    </figure>
+    <figure class="card">
+      <figcaption>
+        <h3>With a weak edge, Inflate proves the path; prunesweep runs out of time</h3>
+        <p class="sub">Recorded from the real sim: edge hit rate 0.6, belief sensing.</p>
+      </figcaption>
+      <div class="replay" id="replay-R3"></div>
+    </figure>
+  </div>
+  <aside class="lesson">
+    <h3>What we learned</h3>
+    <p>Ranked by the geometric mean of the ratio to the best: queued Inflate <span data-n="c14.rankQ" data-fmt="f2"></span>, cuthunt <span data-n="c14.rankCut" data-fmt="f2"></span>, Inflate <span data-n="c14.rankInf" data-fmt="f2"></span>, prunesweep <span data-n="c14.rankPrune" data-fmt="f2"></span>, bous <span data-n="c14.rankBous" data-fmt="f2"></span>. Planners that target cells handle bad sensing better than planners that sweep.</p>
+  </aside>
+  <a class="next" href="#ch-15"><span>So where does it stand?</span></a>
+</section>
+
+<!-- ================= EPILOGUE ================= -->
+<header class="part-head" id="part-5">
+  <p class="eyebrow">Epilogue · Nov 23</p>
+  <h2>Where it stands</h2>
+</header>
+
+<section id="ch-15" class="chapter" aria-labelledby="ch-15-title">
+  <p class="eyebrow">Chapter 15<span class="sep">/</span>now</p>
+  <h2 id="ch-15-title">Which planner should fly?</h2>
+  <p class="lede">Queued Inflate when everything goes wrong at once. Prunesweep when conditions are clean and turns are costly.</p>
+  <p>bous, the plain lawnmower, wins only when sensing is perfect and turns are free, which the real field will not offer. The open questions are narrower than when we started.</p>
+  <ul class="open-list">
+    <li>Does QUEUE 1 or 2 with FALLBACK 12 hold up in the combined worlds, not only under slow comms?</li>
+    <li>Three default-world runs still <span class="term" data-term="livelock">livelock</span>. Why?</li>
+    <li>How does prunesweep do under limited comms with a queue of its own?</li>
+  </ul>
+  <p>In all, the tests used <span data-n="hero.runs" data-fmt="int"></span> OSPool runs and about <span data-n="hero.hours" data-fmt="int"></span> hours of useful CPU time, plus the local rounds.</p>
+</section>
+
+<!-- ================= OSPOOL SIDEBAR ================= -->
+<aside class="aside" id="ospool" aria-labelledby="ospool-title">
+  <p class="eyebrow">Side notes · compute</p>
+  <h2 id="ospool-title">How did the OSPool jobs behave?</h2>
+  <p class="prose">Each <span class="term" data-term="job">job</span> took one spare CPU somewhere in the pool and ran a batch of sims. Early jobs were far too short, about a minute of work each, so queueing and file transfer cost more than the sims. Later suites packed about six minutes of work into each job, under the 840 s budget.</p>
+  <figure class="card">
+    <figcaption>
+      <h3>Later suites filled their jobs; early ones finished in seconds</h3>
+      <p class="sub">Range of job run times per suite against the 840 s budget.</p>
+    </figcaption>
+    <div class="chart" id="chart-ospool-jobs"></div>
+  </figure>
+  <figure class="card">
+    <figcaption>
+      <h3>Where a job's wall time went</h3>
+      <p class="sub">Queue, transfer and useful work per suite.</p>
+    </figcaption>
+    <div class="chart" id="chart-ospool-time"></div>
+  </figure>
+</aside>
+
+<!-- ================= GLOSSARY ================= -->
+<section class="block" id="glossary" aria-labelledby="glossary-title">
+  <details>
+    <summary id="glossary-title">Glossary</summary>
+    <dl>
+      <dt id="g-cell">Cell</dt><dd>A 2 ft square. The field is 40 cells wide and 150 long.</dd>
+      <dt id="g-tick">Tick</dt><dd>One cell of flight. All 4 drones move at once.</dd>
+      <dt id="g-clearance">Clearance (width k)</dt><dd>Every path cell is at least k steps from a mine. The side edges count as mines.</dd>
+      <dt id="g-optimal">Optimal path</dt><dd>The widest path from start to the far edge, shortest on ties.</dd>
+      <dt id="g-bounds">Optimistic and pessimistic maps</dt><dd>Unseen cells counted as clear, or as mines. The width is proven when both give the same answer.</dd>
+      <dt id="g-proof">Ticks to proof</dt><dd>When a planner can show that no wider path exists.</dd>
+      <dt id="g-pass">Pass</dt><dd>One scanning flight over a cell. A 2-pass sensor must read each cell twice.</dd>
+      <dt id="g-hit">Hit rate</dt><dd>The chance that a reading over a mine detects it.</dd>
+      <dt id="g-fp">False positive</dt><dd>A reading that reports a mine that isn't there.</dd>
+      <dt id="g-belief">Belief</dt><dd>A running probability that a cell holds a mine.</dd>
+      <dt id="g-sight">Footprint, sight</dt><dd>The block a drone reads at once. Sight 1 is 3x3, sight 2 is 5x5.</dd>
+      <dt id="g-weakedge">Weak footprint edge</dt><dd>Detection is less reliable at the edge of the footprint than at its centre.</dd>
+      <dt id="g-bous">bous</dt><dd>Boustrophedon, a lawnmower sweep up and down the field.</dd>
+      <dt id="g-sweepband">sweepband</dt><dd>One full sweep, then re-fly only the band around the best path.</dd>
+      <dt id="g-inflate">Inflate</dt><dd>Grow the known mines until start and finish disconnect, then scan only the cells that decide the width.</dd>
+      <dt id="g-prunesweep">prunesweep</dt><dd>Sweep lanes that skip every cell that can't change the answer.</dd>
+      <dt id="g-cuthunt">cuthunt</dt><dd>Inflate plus a hunt for the cheapest wall-to-wall chain of mines.</dd>
+      <dt id="g-queued">Queued Inflate</dt><dd>Each drone holds several legs (QUEUE) plus spares (FALLBACK), so slow links don't stall it.</dd>
+      <dt id="g-turn">Turn penalty</dt><dd>Extra ticks for every 90° turn.</dd>
+      <dt id="g-seed">Seed</dt><dd>One random map plus its sensor luck. Every planner sees the same seeds.</dd>
+      <dt id="g-world">World</dt><dd>One setting of all the factors: map kind, sensor, sight and so on.</dd>
+      <dt id="g-ratio">Ratio to best</dt><dd>A planner's ticks divided by the fastest planner's ticks in the same world. 1x is the best.</dd>
+      <dt id="g-morris">Morris screening</dt><dd>Change one factor at a time along random paths, then average the effects to rank factors. mu* is the effect size; sigma is how much it depends on other factors.</dd>
+      <dt id="g-dose">Dose-response</dt><dd>Switch on one real-world setting at rising levels and watch what it does.</dd>
+      <dt id="g-ospool">OSPool</dt><dd>A free national pool of shared computers. Jobs run on spare 1-CPU slots.</dd>
+      <dt id="g-job">Job, run, CPU-hour</dt><dd>A job is one slot running many sim runs. A CPU-hour is one hour of one CPU.</dd>
+      <dt id="g-livelock">Livelock</dt><dd>Drones keep moving but never finish.</dd>
+      <dt id="g-hang">Hang</dt><dd>No answer by 20,000 ticks.</dd>
+      <dt id="g-drift">Drift</dt><dd>A drone's believed position differs from its true one, so readings land on the wrong cell.</dd>
+      <dt id="g-alwayson">Always-on drift</dt><dd>Drift that wanders smoothly the whole time.</dd>
+      <dt id="g-rtk">Faulty RTK</dt><dd>RTK is centimetre-accurate GPS. In the sim it fails in short spells. The 2027 rules ban it.</dd>
+      <dt id="g-margin">Margin</dt><dd>Grow every recorded mine by n cells to cover drift.</dd>
+      <dt id="g-score">IARC score</dt><dd>150000·W / [(1+B)·L·(1+7A)]. Each missed mine at least halves it.</dd>
+      <dt id="g-deadline">Deadline answer</dt><dd>The best path the drones can claim at 1,200 ticks, about 7 minutes.</dd>
+      <dt id="g-release">Release rule</dt><dd>A drone stuck for about 15 ticks hands its work back.</dd>
+    </dl>
+  </details>
+</section>
+
+<footer>
+  <p>Every number on this page is computed from the raw run records (data built <span data-n="meta.generated" data-fmt="raw"></span>). Early tests used a 40x75 field and later ones the full 40x150; each chart says which.</p>
+</footer>
+</main>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script id="replays" type="application/json">__REPLAYS__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>__JS_CORE__</script>
+<script>__JS_EARLY__</script>
+<script>__JS_LATE__</script>
+<script>__JS_PLAYER__</script>
