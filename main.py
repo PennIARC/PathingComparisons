@@ -211,6 +211,14 @@ def draw_drones(surface, layer, trail_layer, sim, tile_size, position):
     layer.blit(trail_layer, (0, 0))
     for drone in sim.drones:
         drone.draw(layer, origin, tile_size * scale)
+    if sim.walkers:  # early walking: the first person (--walk) as a white ring with a white trail, red if they hit a mine
+        ts = tile_size * scale
+        person = sim.walkers.people[0]
+        pts = [(origin[0] + (x + 0.5) * ts, origin[1] + (y + 0.5) * ts) for x, y in person.walked]
+        color = (230, 60, 60) if person.mineSteps else (255, 255, 255)
+        if len(pts) > 1:
+            pygame.draw.lines(layer, color, False, pts, max(1, round(TRAIL_WIDTH * scale)))
+        pygame.draw.circle(layer, color, pts[-1], max(3, ts * 0.45), max(2, round(ts * 0.15)))
     surface.blit(pygame.transform.smoothscale(layer, size), area)
 
 
@@ -365,9 +373,14 @@ def main():
     parser.add_argument("--alg", choices=list(ALGS), help="search algorithm to start with (default inflate)")
     parser.add_argument("--turn", type=int, choices=TURN_PENALTIES, help="extra ticks per 90 degree turn (default 0)")
     parser.add_argument("--cap", type=int, help="widest clearance the algorithms aim for (default 5)")
+    parser.add_argument("--walk", help="show an early-walking person: route,start,threshold, e.g. plan,0,0.99 (walker.py); "
+                                       "turns on the mine belief, and the sensor needs hitRate < 1 for it to matter")
     args = parser.parse_args()
     options = {"seed": DEFAULT_SEED if args.seed is None else args.seed, "mineRate": args.mines, "alg": args.alg, "turnPenalty": args.turn, "maxClearance": args.cap,
                "mapKind": args.map, "sensing": ARTIFACT_SENSING if args.artifact else None}
+    if args.walk:
+        route, start, threshold = args.walk.split(",")
+        options["walk"] = {"configs": [{"route": route, "start": int(start) if start.isdigit() else start, "threshold": float(threshold)}]}
     sim = Simulation(keepHistory=True, **{name: value for name, value in options.items() if value is not None})
     grid_area = (screen_width - PANEL_W, screen_height)
     layout = {}
