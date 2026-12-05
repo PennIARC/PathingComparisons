@@ -9,6 +9,7 @@ from Grid import GRID_HEIGHT, GRID_WIDTH, Grid, MineSet
 import clearance
 import comms as commsmod
 import detection
+import walker
 import driftbelief
 from algs import cheb
 from algs import ALGS
@@ -67,13 +68,16 @@ OBSTACLES = {          # defaults for Simulation.obstacles (addition 4); kind "n
 class Simulation:
     def __init__(self, numDrones=NUM_DRONES, mineRate=MINE_RATE, seed=None, keepHistory=False, width=None, height=None, mines=None, alg="inflate",
                  turnPenalty=0, maxClearance=MAX_CLEARANCE, algSettings=None, mapKind="uniform", mapParams=None, sensing=None, spawn="adjacent",
-                 disturb=None, detect=None, obstacles=None, comms=None):
+                 disturb=None, detect=None, obstacles=None, comms=None, walk=None):
         self.numDrones = numDrones
         # Real-world feature groups (each a dict of settings; None / {} means off, so old results reproduce):
         self.disturb = dict(disturb or {})      # drone death and pauses, wind, spacing, launch stagger (robustness)
         self.detect = dict(detect or {})        # false positives, hard regions, footprint-edge hit rate, mine belief
         self.obstacles = dict(obstacles or {})  # trees / clutter that block flight, hide ground, block walking (see OBSTACLES)
         self.comms = dict(comms or {})          # limited, unreliable links between drones and the planner; drift (see comms.py)
+        self.walk = dict(walk or {})            # early walking: people crossing before the survey is done (see walker.py)
+        if self.walk:
+            self.detect.setdefault("belief", True)  # the person steps by each cell's P(clear)
         self.spawn = spawn  # Drones.SPAWNS: where the drones start on the bottom row
         self.sensing = {**SENSING, **(sensing or {})}  # see SENSING
         detection.apply_altitude(self.sensing, self.detect)  # detect["altitude"] overrides sight and hitRate
@@ -120,6 +124,7 @@ class Simulation:
         self.place_obstacles()
         self.place_mines()
         self.optimal = self.compute_optimal()
+        self.walkers = walker.Walkers(self, self.walk) if self.walk else None
         self.record_visits()
         self.sense()
         if self.link:
@@ -553,6 +558,8 @@ class Simulation:
             self.link.exchange(self.tick)
         else:
             self.planner.plan(self.tick)
+        if self.walkers:
+            self.walkers.update()
         self.version += 1
         return True
 

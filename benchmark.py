@@ -155,6 +155,9 @@ def run_one(alg, rate, seed, turnPenalty=0, maxClearance=MAX_CLEARANCE, settings
         return out
     stepTimes.sort()
     timing = {"stepP95": round(stepTimes[int(0.95 * (len(stepTimes) - 1))], 4) if stepTimes else 0}
+    if sim.walkers:  # early walking (walker.py): finish the walks on the frozen map, then report every person
+        sim.walkers.finish()
+        timing["walk"] = sim.walkers.report()
     if not sim.finished():
         problems.append(f"no answer after {sim.tick} ticks")
         return {"seed": seed, "ticks": sim.tick, "problems": problems, "deadlines": at_deadlines(None), **timing}
