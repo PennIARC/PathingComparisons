@@ -147,6 +147,27 @@ main { min-width: 0; padding-block: var(--s4) var(--s12); }
 /* ---------- sections ---------- */
 .block { padding-block: var(--s5); border-top: 1px solid var(--line); display: grid; gap: var(--s3); }
 .part-head { padding-block: var(--s8) var(--s2); display: grid; gap: var(--s1); }
+
+/* ---------- how the planners work: numbered steps, English left, pseudocode right ---------- */
+.algo { border-top: 4px solid var(--c); }
+.algo .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--s2); padding-bottom: var(--s1);
+  border-bottom: 1px solid var(--line); font: 500 var(--fs-xs)/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.algo ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; }
+.algo ol.steps > li { counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--s2);
+  padding-block: var(--s2); border-bottom: 1px solid var(--grid); align-items: start; }
+.algo ol.steps > li:last-child { border-bottom: 0; }
+.algo .say { position: relative; padding-left: 36px; font-size: var(--fs-sm); line-height: 1.55; color: var(--ink-2); }
+.algo .say::before { content: counter(step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--c); color: #fff; font: 600 var(--fs-xs)/24px var(--font-mono); text-align: center; }
+.algo .say b { color: var(--ink); }
+.algo pre { margin: 0; padding: 10px 12px; background: var(--surface-2); border-radius: 6px; overflow-x: auto;
+  font: 400 12.5px/1.6 var(--font-mono); color: var(--ink); white-space: pre; }
+.algo pre .c { color: var(--muted); }
+.algo .after { font-size: var(--fs-sm); color: var(--muted); max-width: var(--text-w); }
+@media (max-width: 720px) {
+  .algo .cols { display: none; }
+  .algo ol.steps > li { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+}
 .part-head .eyebrow { color: var(--accent); }
 .part-head h2 { font-size: var(--fs-xl); font-weight: 500; color: var(--ink-2); }
 .chapter { padding-block: var(--s5) var(--s6); border-top: 1px solid var(--line); display: grid; gap: var(--s3); }
@@ -353,7 +374,7 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
 </header>
 
 <nav class="chips" aria-label="Chapters">
-  <a href="#top">Start</a>
+  <a href="#top">Start</a><a href="#algos">Planners</a>
   <a href="#ch-0">0 Artifact</a><a href="#ch-1">1 Simple sim</a><a href="#ch-2">2 Tuning</a><a href="#ch-3">3 Confounder</a><a href="#ch-4">4 Rounds</a>
   <a href="#ch-5">5 Morris</a><a href="#ch-6">6 suite-v1</a><a href="#ch-7">7 Hybrid</a><a href="#ch-10">10 suite2</a>
   <a href="#ch-8">8 2027 rules</a><a href="#ch-9">9 suite3</a><a href="#ch-11">11 Fix-ups</a><a href="#ch-12">12 suite4</a><a href="#ch-13">13 Drift bugs</a><a href="#ch-14">14 Morris rerun</a>
@@ -365,6 +386,7 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
   <ol>
     <li class="part">Overview</li>
     <li><a href="#top"><span class="n">··</span>Start</a></li>
+    <li><a href="#algos"><span class="n">··</span>How the two best planners work</a></li>
     <li><a href="#story"><span class="n">··</span>How each test led to the next</a></li>
     <li class="part">1 · Local rounds</li>
     <li><a href="#ch-0"><span class="n">0</span>The Artifact sim</a></li>
@@ -410,6 +432,111 @@ footer { padding-block: var(--s5); color: var(--muted); font-size: var(--fs-sm);
     <div class="stat"><b><span data-n="hero.hours" data-fmt="int"></span> h</b><span>of useful CPU time, one CPU per job</span></div>
     <div class="stat"><b>3 days</b><span>from the first local benchmark to the Morris rerun</span></div>
   </div>
+</section>
+
+<!-- ================= HOW THE PLANNERS WORK ================= -->
+<section class="block" id="algos" aria-labelledby="algos-title">
+  <p class="eyebrow">Overview<span class="sep">/</span>the two planners that matter</p>
+  <h2 id="algos-title">How do the two best planners work?</h2>
+  <p class="prose">Every planner proves its answer the same way. It keeps two maps of the field. On the optimistic map, unseen cells count as clear, so its widest path is the widest one that could still exist. On the pessimistic map, unseen cells count as mines, so any path on it is certainly safe. The path is proven once the two widths match. Planners differ only in which cells they fly over to make that happen.</p>
+  <p class="prose">A path's width here is its clearance <i>k</i>: every cell on it is at least <i>k</i> steps from a mine. Its band is every cell within <i>k</i> − 1 steps of it, and that whole band has to be checked clear. The settings below are the ones that tested best.</p>
+
+  <figure class="card algo" style="--c: var(--inflate)">
+    <figcaption>
+      <h3><span class="pl" style="--c: var(--inflate)">Inflate</span> tests the widest path that could still exist, and scans only its band</h3>
+      <p class="sub">LEVEL top · SHARE slabs · SCORE artifact · EXPLORE all. Fastest when cells need 2+ passes, and, with queued legs, when the radio links are poor.</p>
+    </figcaption>
+    <div class="cols" aria-hidden="true"><span>Step by step</span><span>Pseudocode</span></div>
+    <ol class="steps">
+      <li>
+        <div class="say"><b>Find the ceiling.</b> Grow every known mine outward one ring at a time, with unseen cells counted as clear, until the start and the far edge disconnect. The last width that still connected is <i>Kopt</i>.</div>
+<pre>opt  = distance_to_mines(known_mines)  <span class="c"># unseen = clear</span>
+Kopt = largest k where connects(opt, k)</pre>
+      </li>
+      <li>
+        <div class="say"><b>Aim high.</b> Test <i>Kopt</i> itself first instead of bisecting toward it. This order ranked first in suite-v1's Inflate config sweep.</div>
+<pre>k = Kopt                               <span class="c"># LEVEL "top"</span></pre>
+      </li>
+      <li>
+        <div class="say"><b>Pick the path to check.</b> Take the shortest path of width <i>k</i> on the optimistic map. Its band cells that still lack enough clean readings are the work list.</div>
+<pre>path = shortest_path(opt, k)
+band = cells within k-1 of path
+todo = [c in band if reads(c) &lt; passesNeeded]</pre>
+      </li>
+      <li>
+        <div class="say"><b>Split the field.</b> Each drone owns a quarter of the rows for the whole run. A drone whose quarter is done helps anywhere.</div>
+<pre>share[i] = rows [i*H/4, (i+1)*H/4)     <span class="c"># SHARE "slabs"</span></pre>
+      </li>
+      <li>
+        <div class="say"><b>Fly the best leg.</b> An idle drone tries straight legs from the nearest open band cells. It flies the one that sees the most new band cells per tick of scanning, then claims those cells so no one else takes them.</div>
+<pre>for drone in idle_drones:
+    leg = argmax  new_cells(leg) / (ticks(leg) + 1)
+    claim(leg.cells)                   <span class="c"># SCORE "artifact"</span></pre>
+      </li>
+      <li>
+        <div class="say"><b>React to each reading.</b> A mine in the band can lower the ceiling, so recompute <i>Kopt</i> and replan. A band whose every cell has been read clear enough times proves width <i>k</i>.</div>
+<pre>on mine_found(c) if c in band:
+    recompute Kopt; replan
+if todo is empty:
+    Lexp = k                           <span class="c"># EXPLORE "all"</span></pre>
+      </li>
+      <li>
+        <div class="say"><b>Stop when floor meets ceiling.</b> Declare the shortest path at that width on the pessimistic map.</div>
+<pre>if Lexp == Kopt:
+    declare shortest_path(pessimistic, Kopt)</pre>
+      </li>
+    </ol>
+    <p class="after">Queued Inflate, the pick under combined real-world conditions, adds one thing for poor radio links. Each order carries spare legs over the drone's own quarter (FALLBACK 12 was best in suite4), so a drone keeps scanning between messages instead of hovering.</p>
+  </figure>
+
+  <figure class="card algo" style="--c: var(--prunesweep)">
+    <figcaption>
+      <h3><span class="pl" style="--c: var(--prunesweep)">Prunesweep</span> mows lanes but skips every cell that can't change the answer</h3>
+      <p class="sub">FOCUS auto · PASSES band · ASSIGN groups (penalty 20) · OVERLAP on · GAP 3. Best when cells are cheap to read and turns cost time.</p>
+    </figcaption>
+    <div class="cols" aria-hidden="true"><span>Step by step</span><span>Pseudocode</span></div>
+    <ol class="steps">
+      <li>
+        <div class="say"><b>Find the ceiling and its reach.</b> Compute <i>U</i>, the widest path still possible (Inflate's <i>Kopt</i>). Then find <i>S</i>, every cell connected to the start at width <i>U</i>.</div>
+<pre>U = largest k where connects(opt, k)
+S = cells joined to start at level U</pre>
+      </li>
+      <li>
+        <div class="say"><b>Mark what matters.</b> A reading can only move either bound if its cell lies within <i>U</i> − 1 of <i>S</i>. Every other unread cell is never flown.</div>
+<pre>relevant = [c unread if dist(c, S) &lt;= U-1]</pre>
+      </li>
+      <li>
+        <div class="say"><b>Cut the lanes.</b> Split the field into lanes along its length, one footprint (3 cells) wide. Trim each lane to its stretches of relevant rows, breaking it where more than 3 rows in a row don't matter.</div>
+<pre>lanes    = columns, 2*sight+1 wide
+segments = runs of relevant rows per lane,
+           split at gaps &gt; GAP          <span class="c"># GAP 3</span></pre>
+      </li>
+      <li>
+        <div class="say"><b>Hand out segments.</b> The drones split the lanes left to right into groups, as a lawnmower would. An idle drone takes the nearest segment, charged 20 extra ticks if it lies outside its own group.</div>
+<pre>cost(seg) = trip_ticks(drone, seg)
+          + (20 if seg not in group else 0)
+take argmin cost                       <span class="c"># ASSIGN "groups"</span></pre>
+      </li>
+      <li>
+        <div class="say"><b>Drop dead work.</b> New readings shrink <i>U</i> and <i>S</i>, so the relevant set shrinks too. A drone leaves its lane as soon as nothing ahead of it still matters.</div>
+<pre>on new readings: recompute U, S, relevant
+if no relevant cell ahead in lane:
+    drop lane; take next segment</pre>
+      </li>
+      <li>
+        <div class="say"><b>Spend extra passes only on the band.</b> When a sensor needs 2+ clean readings per cell, one reading finishes a relevant cell. Only the band of the current best path gets re-read, and it is flown first. Drones with nothing else to do re-read it while the rest finish.</div>
+<pre>if passesNeeded &gt; 1:           <span class="c"># FOCUS auto, PASSES band</span>
+    band(best_path) first, to passesNeeded
+    other relevant cells: 1 clean read
+    idle drones re-read band   <span class="c"># OVERLAP</span></pre>
+      </li>
+      <li>
+        <div class="say"><b>Stop when nothing relevant is left.</b> The bounds have met, so declare the shortest certainly-safe path.</div>
+<pre>if relevant is empty and band certified:
+    declare shortest_path(pessimistic, U)</pre>
+      </li>
+    </ol>
+  </figure>
 </section>
 
 <!-- ================= STORY GRAPH ================= -->
